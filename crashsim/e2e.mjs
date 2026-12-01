@@ -8,7 +8,7 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const outDir = process.argv[2] || here;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.jpg': 'image/jpeg', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.hdr': 'application/octet-stream' };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -26,19 +26,22 @@ await page.route('**/*', async (route) => {
   catch { await route.fulfill({ status: 404, body: 'not found' }); }
 });
 await page.goto('http://game.local/');
-await page.waitForFunction(() => window.__game?.player, null, { timeout: 30000 });
-await page.click('#go');
+await page.waitForLoadState('networkidle');
+try { await page.waitForFunction(() => window.__game?.player, null, { timeout: 60000 }); }
+catch (e) { console.log('Start fehlgeschlagen', errors); await browser.close(); process.exit(1); }
+page.setDefaultTimeout(180000);
+await page.evaluate(() => document.getElementById('go').click());
 await page.evaluate(() => __game.simulate(5, { up: true }));
-await page.waitForTimeout(1500);
+await page.waitForTimeout(6000);
 const drive = await page.evaluate(() => ({ speed: __game.player.basis.speed * 3.6, dmg: __game.player.damage() }));
 await page.screenshot({ path: path.join(outDir, 'shot-drive.png') });
 await page.keyboard.press('Digit2');
 await page.evaluate(() => __game.simulate(4));
-await page.waitForTimeout(1500);
+await page.waitForTimeout(6000);
 const crash = await page.evaluate(() => ({ dmg: __game.player.damage(), finite: __game.player.x.every(Number.isFinite) }));
 await page.waitForTimeout(500);
 await page.evaluate(() => __game.setCam(0, 1.9));
-await page.waitForTimeout(2500);
+await page.waitForTimeout(8000);
 await page.screenshot({ path: path.join(outDir, 'shot-crash.png') });
 console.log(JSON.stringify({ drive, crash, errors }, null, 1));
 await browser.close();

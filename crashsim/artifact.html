@@ -1,0 +1,58 @@
+<title>Knautschzone</title>
+<style>
+  :root { --panel:rgba(13,17,23,.72); --line:rgba(255,255,255,.12); --txt:#e8edf2; --mute:#93a1ae; --acc:#ff7a1a; --ok:#4cd07d; --bad:#ff4d4d; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0d1117; color:var(--txt); font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif; }
+  canvas { display:block; }
+  .hud { position:fixed; pointer-events:none; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; backdrop-filter:blur(8px); padding:10px 14px; }
+  #speed { right:16px; bottom:16px; text-align:right; min-width:170px; }
+  #speed b { font-size:42px; font-variant-numeric:tabular-nums; letter-spacing:-1px; }
+  #speed small { color:var(--mute); }
+  .bar { height:6px; background:rgba(255,255,255,.12); border-radius:3px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ok),#ffd24d,var(--bad)); }
+  #top { left:16px; top:16px; }
+  #top h1 { margin:0; font-size:18px; letter-spacing:2px; text-transform:uppercase; text-shadow:0 1px 6px #000; } #top h1 span { color:var(--acc); }
+  #scen { left:16px; top:58px; display:flex; flex-direction:column; gap:6px; pointer-events:auto; }
+  #scen button { text-align:left; background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 10px; cursor:pointer; font:inherit; }
+  #scen button:hover { border-color:var(--acc); }
+  #help { left:16px; bottom:16px; color:var(--mute); font-size:12.5px; max-width:340px; }
+  #help kbd { background:rgba(255,255,255,.1); border-radius:4px; padding:0 5px; color:var(--txt); font:12px ui-monospace,monospace; }
+  #msg { left:50%; top:22%; transform:translateX(-50%); font-size:24px; font-weight:700; letter-spacing:1px; opacity:0; transition:opacity .4s; text-shadow:0 2px 12px #000; white-space:nowrap; }
+  #start { position:fixed; inset:0; display:grid; place-items:center; background:radial-gradient(circle at 50% 40%,rgba(30,40,55,.55),rgba(5,7,10,.9)); z-index:5; padding:16px; }
+  #start .card { max-width:460px; padding:28px; text-align:center; }
+  #start h2 { font-size:40px; margin:0 0 6px; letter-spacing:3px; } #start h2 span{color:var(--acc)}
+  #start p { color:var(--mute); }
+  #start button { background:var(--acc); color:#111; border:0; border-radius:8px; padding:12px 26px; font-weight:700; font-size:16px; cursor:pointer; }
+  .colors { display:flex; gap:8px; justify-content:center; margin:14px 0; }
+  .colors i { width:28px; height:28px; border-radius:50%; cursor:pointer; border:2px solid transparent; }
+  .colors i.sel { border-color:#fff; }
+  @media (max-width:640px){ #help{display:none} #speed b{font-size:32px} #start h2{font-size:30px} }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
+<div id="top" class="hud"><h1>Knautsch<span>zone</span></h1></div>
+<div id="scen" class="hud">
+  <button data-s="free">1 · Freie Fahrt</button>
+  <button data-s="wall">2 · Crashtest Wand 80 km/h</button>
+  <button data-s="ramp">3 · Rampensprung</button>
+  <button data-s="cars">4 · Auffahrunfall</button>
+  <button data-s="pole">5 · Pfahl seitlich</button>
+</div>
+<div id="help" class="hud panel">
+  <kbd>W A S D</kbd> / Pfeile fahren · <kbd>Leertaste</kbd> Handbremse<br>
+  <kbd>R</kbd> Szenario neu · <kbd>C</kbd> Kamera · <kbd>T</kbd> Zeitlupe · <kbd>P</kbd> Pause · <kbd>G</kbd> Grafik<br>
+  Maus ziehen: Kamera drehen · Mausrad: Zoom
+</div>
+<div id="speed" class="hud panel"><b id="kmh">0</b> <small>km/h</small><div><small id="dmgTxt">Schaden 0 %</small></div><div class="bar"><i id="dmg"></i></div></div>
+<div id="msg" class="hud"></div>
+<div id="start"><div class="card panel">
+  <h2>KNAUTSCH<span>ZONE</span></h2>
+  <p>Soft-Body-Fahrsimulation: Jedes Auto besteht aus Knoten und Balken, die sich realistisch verbiegen, stauchen und reißen.</p>
+  <div class="colors" id="colors"></div>
+  <button id="go">Losfahren</button>
+</div></div>
+<script type="module" src="./main.js"></script>

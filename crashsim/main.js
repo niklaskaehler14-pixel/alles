@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -27,7 +26,22 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 50
 // Echter HDRI-Himmel (Poly Haven, CC0) für Hintergrund und Beleuchtung
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.background = new THREE.Color(0xa9c0d6);
-new HDRLoader().load('./assets/sky_2k.hdr', (hdr) => {
+// Das HDR liegt als zwei PNGs vor (Mantisse RGB + gemeinsamer Exponent) und wird hier entpackt.
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function pixels(img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { colorSpace: 'srgb' }); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height).data; }
+Promise.all([loadImg('./assets/sky_rgb.png'), loadImg('./assets/sky_exp.png')]).then(([a, b]) => {
+  const w = a.width, h = a.height, m = pixels(a), e = pixels(b), out = new Uint16Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const ex = e[i * 4];
+    const f = ex ? Math.pow(2, ex - 136) : 0;
+    out[i * 4] = THREE.DataUtils.toHalfFloat((m[i * 4] + 0.5) * f);
+    out[i * 4 + 1] = THREE.DataUtils.toHalfFloat((m[i * 4 + 1] + 0.5) * f);
+    out[i * 4 + 2] = THREE.DataUtils.toHalfFloat((m[i * 4 + 2] + 0.5) * f);
+    out[i * 4 + 3] = 15360; // 1.0
+  }
+  const hdr = new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  hdr.flipY = true; hdr.magFilter = hdr.minFilter = THREE.LinearFilter; hdr.generateMipmaps = false;
+  hdr.colorSpace = THREE.LinearSRGBColorSpace; hdr.needsUpdate = true;
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = hdr;
   scene.environment = pmrem.fromEquirectangular(hdr).texture;
@@ -138,7 +152,7 @@ for (const s of [-1, 1]) {
 // ---------- Fotoscan-Modelle (Poly Haven, CC0) ----------
 const gltfLoader = new GLTFLoader();
 function loadModel(name) {
-  return new Promise((res) => gltfLoader.load(`./assets/models/${name}/${name}_1k.gltf`, (g) => {
+  return new Promise((res) => gltfLoader.load(`./assets/models/${name}/${name}.json`, (g) => {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
     res(g.scene);
   }, undefined, () => res(null)));

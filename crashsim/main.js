@@ -52,7 +52,7 @@ const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
 gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.0, scale: 1.2, samples: 12 });
 gtao.blendIntensity = 0.9;
 composer.addPass(gtao);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.25, 0.4, 0.92);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.2, 0.4, 0.98);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const smaa = new SMAAPass(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio());
@@ -82,7 +82,7 @@ const pad = new THREE.Mesh(new THREE.PlaneGeometry(PAD * 2, PAD * 2), asphaltMat
 pad.rotation.x = -Math.PI / 2; pad.receiveShadow = true; scene.add(pad);
 
 // Fahrbahnmarkierungen
-const lineMat = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 });
+const lineMat = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 });
 const yellowMat = new THREE.MeshStandardMaterial({ color: 0xd9a521, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4 });
 function line(x, z, w, l, mat = lineMat, rot = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), mat);
@@ -111,7 +111,8 @@ function addBox(w, h, d, pos, rot = new THREE.Euler(), mat, mu = 0.7) {
 }
 // Beton aus dem Barrieren-Fotoscan
 const concTex = (f, srgb, r) => { const t = texLoader.load(`./assets/models/concrete_road_barrier/textures/concrete_road_barrier_${f}_1k.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r[0], r[1]); t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-const concreteMat = (rx, ry) => { const arm = concTex('arm', false, [rx, ry]); return new THREE.MeshStandardMaterial({ map: concTex('diff', true, [rx, ry]), normalMap: concTex('nor_gl', false, [rx, ry]), aoMap: arm, roughnessMap: arm, metalnessMap: arm, metalness: 1 }); };
+// Wände/Rampen: glatter Sichtbeton mit kachelbarer Asphalt-Struktur als Oberflächenrelief
+const concreteMat = (rx, ry) => pbr('asphalt_02', Math.max(rx, ry), { color: 0xd8d2c8, normalScale: new THREE.Vector2(0.5, 0.5) });
 
 // Crashwand
 addBox(24, 4, 3, new THREE.Vector3(0, 2, 150), undefined, concreteMat(8, 1.5), 0.6);

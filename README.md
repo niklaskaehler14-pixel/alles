@@ -100,3 +100,14 @@ node tests/e2e.mjs [ordner]    # Browser-Test (Chromium): Menü, Rennen, Zielein
 ```
 
 `tools/build-artifact.mjs` erzeugt unter `dist/` eine Variante ohne eigenes `<html>`-Grundgerüst, für Hosts, die die Seite selbst einbetten.
+
+## Markt-Simulator (Ordner `kasse/`)
+
+Ein zweites Spiel in diesem Repo: ein 3D-Supermarkt in der Ich-Perspektive mit realistischem Kassensystem. Start mit `npm run serve`, dann `http://localhost:8080/kasse/` öffnen.
+
+- **Laden:** Kartons im Lager holen (`E`), Regale einräumen (`E` halten), Einkaufswagen schieben, Ware bestellen (`B`)
+- **Kunden:** laufen mit Korb oder Wagen durch die Gänge, stellen sich an und legen ihre Ware aufs Band
+- **Kasse:** Scanner, PLU- und EAN-Eingabe, Mengen-Taste `X`, Waage für lose Äpfel, Pfand, Storno, Rabatt, Bar- und Kartenzahlung, Wechselgeld aus der Schublade, Bon mit MwSt.-Ausweis (A 19 %, B 7 %) und Z-Bericht
+- **Einstellungen (`Tab`):** Kassennummer, Bediener, Steuersätze, Bon-Kopf und -Fuß, Preise, Einkaufspreise, Pfand, Regalbelegung, Kundenfrequenz
+
+Test der Kassenlogik: `node kasse/tests/pos.test.mjs`

@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS = {
   storeOpen: true,
   allowDiscount: true,
   maxDiscount: 20,
-  quality: 'hoch', // hoch | mittel | niedrig
+  quality: 'mittel', // hoch | mittel | niedrig
   traffic: true,
 };
 

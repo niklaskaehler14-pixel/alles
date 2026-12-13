@@ -14,6 +14,9 @@ export const MODEL_IDS = ['food_apple_01', 'bananas', 'lemon', 'food_avocado_01'
   'wall_clock', 'korean_fire_extinguisher_01', 'hand_truck', 'modular_street_seating', 'trashbag', 'covered_car'];
 const TEX_KEYS = ['floor', 'ceiling', 'wall', 'asphalt', 'sidewalk', 'concrete', 'brick', 'brick2', 'facade', 'grass'];
 
+// Lokal (Entwicklung) aus dem Ordner, in der Online-Vorschau über jsDelivr aus dem öffentlichen GitHub-Repo
+const LOCAL = /^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname) || location.protocol === 'file:';
+export const BASE = LOCAL ? 'assets/' : 'https://cdn.jsdelivr.net/gh/niklaskaehler14-pixel/alles@a5b0f7ecde09a04a3a63726c0688a1af605c8111/kasse/assets/';
 export const assets = { models: {}, tex: {}, hdri: null, chars: {} };
 
 // Wiederholte PBR-Textur mit eigener Kachelgröße
@@ -27,7 +30,7 @@ export function loadAll(onProgress) {
   manager.onProgress = (url, done, total) => onProgress(done / total, url);
   const jobs = [];
   for (const id of MODEL_IDS) {
-    jobs.push(gltfLoader.loadAsync(`assets/models/${id}/${id}_1k.gltf`).then((g) => {
+    jobs.push(gltfLoader.loadAsync(`${BASE}models/${id}/${id}_1k.gltf`).then((g) => {
       g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       assets.models[id] = g.scene;
     }).catch((e) => console.warn('Modell fehlt', id, e)));
@@ -35,16 +38,16 @@ export function loadAll(onProgress) {
   for (const k of TEX_KEYS) {
     assets.tex[k] = {};
     for (const kind of ['diff', 'nor', 'rough']) {
-      jobs.push(texLoader.loadAsync(`assets/tex/${k}_${kind}.jpg`).then((t) => {
+      jobs.push(texLoader.loadAsync(`${BASE}tex/${k}_${kind}.jpg`).then((t) => {
         if (kind === 'diff') t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 8;
         assets.tex[k][kind] = t;
       }).catch(() => {}));
     }
   }
-  jobs.push(rgbeLoader.loadAsync('assets/hdri/sky.hdr').then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; assets.hdri = t; }));
+  jobs.push(rgbeLoader.loadAsync(`${BASE}hdri/sky.hdr`).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; assets.hdri = t; }));
   for (const c of ['Xbot', 'Michelle']) {
-    jobs.push(gltfLoader.loadAsync(`assets/chars/${c}.glb`).then((g) => { assets.chars[c] = g; }));
+    jobs.push(gltfLoader.loadAsync(`${BASE}chars/${c}.glb`).then((g) => { assets.chars[c] = g; }));
   }
   return Promise.all(jobs);
 }

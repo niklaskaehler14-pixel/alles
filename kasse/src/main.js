@@ -90,6 +90,15 @@ function init() {
   const sm = settings.quality === 'niedrig' ? 2048 : 4096;
   sun.shadow.mapSize.set(sm, sm);
   W = buildWorld(scene);
+  if (settings.quality !== 'hoch') {
+    // Flächenlichter sind teuer – auf schwächeren Rechnern günstige Punktlichter verwenden
+    const rects = []; scene.traverse((o) => { if (o.isRectAreaLight) rects.push(o); });
+    for (const r of rects) {
+      const pl = new THREE.PointLight(r.color, 14, 16, 1.6);
+      r.getWorldPosition(pl.position); pl.position.y -= 0.4;
+      scene.add(pl); r.parent.remove(r);
+    }
+  }
   scene.updateMatrixWorld(true);
   const savedPids = Array.isArray(saved.displays) && saved.displays.length === W.displays.length ? saved.displays : null;
   W.displays.forEach((d, i) => {

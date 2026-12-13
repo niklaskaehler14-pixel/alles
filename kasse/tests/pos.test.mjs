@@ -40,5 +40,7 @@ for (let i = 0; i < 200; i++) {
   const tot = 1 + Math.floor(Math.random() * 9000);
   assert.ok(customerCash(tot) >= tot);
 }
-assert.equal(PRODUCTS.length, 12);
+assert.equal(PRODUCTS.length, 25);
+assert.equal(new Set(PRODUCTS.map((p) => p.id)).size, 25, "IDs eindeutig");
+assert.equal(new Set(PRODUCTS.map((p) => p.plu)).size, 25, "PLUs eindeutig");
 console.log('pos tests ok');

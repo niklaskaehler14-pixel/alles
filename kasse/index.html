@@ -3,55 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Markt-Simulator – 3D-Supermarkt mit Kassensystem</title>
-<meta name="claude:search" content="Ein 3D-Supermarkt-Simulator im Browser: in der Ich-Perspektive durch den Laden laufen, Kartons aus dem Lager holen, Regale einräumen, Einkaufswagen schieben und Kunden an einer realistischen Kasse abkassieren. Mit Scanner, PLU, Storno, Bar- und Kartenzahlung, Bon mit MwSt. und Z-Bericht. Ähnlich wie Supermarkt-Simulatoren.">
+<title>Markt-Simulator</title>
+<meta name="claude:search" content="Ein realistischer 3D-Supermarkt-Simulator im Browser: in der Ich-Perspektive durch einen Nachbarschaftsmarkt mit Stadt, Verkehr und Passanten laufen, Ware aus dem Lager einräumen und Kunden an der Kasse abkassieren, indem man jeden Artikel per Maus über den Scanner zieht. Mit Scannerwaage, PLU für Obst, Pfand, Bon mit MwSt. und Wechselgeld aus der Schublade. Ähnlich wie Supermarkt-Simulatoren.">
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: system-ui, Segoe UI, Arial, sans-serif; color: #eee; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; font-family: Inter, system-ui, Segoe UI, Arial, sans-serif; color: #eef1f4; }
   canvas { display: block; }
-  #hud { position: fixed; left: 12px; top: 12px; background: rgba(0,0,0,.55); padding: 8px 12px; border-radius: 8px; font-size: 14px; line-height: 1.5; pointer-events: none; }
-  #hint { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: 6px 14px; border-radius: 6px; font-size: 15px; pointer-events: none; display: none; }
-  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; pointer-events: none; }
-  #msg { position: fixed; right: 12px; top: 12px; width: 300px; pointer-events: none; }
-  #msg div { background: rgba(20,90,40,.85); margin-bottom: 6px; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
-  #start { position: fixed; inset: 0; background: rgba(10,14,20,.88); display: flex; align-items: center; justify-content: center; z-index: 10; }
-  #start .box { max-width: 620px; background: #1c232d; padding: 26px 30px; border-radius: 12px; }
-  #start h1 { margin: 0 0 8px; }
-  #start table { border-collapse: collapse; margin: 10px 0 16px; font-size: 14px; }
-  #start td { padding: 3px 12px 3px 0; }
-  kbd { background: #333; border: 1px solid #555; border-radius: 4px; padding: 1px 6px; font-family: inherit; }
-  button { font: inherit; cursor: pointer; border: 0; border-radius: 6px; padding: 8px 14px; background: #2d7be0; color: #fff; }
-  button:hover { filter: brightness(1.15); }
-  button.sec { background: #3a4452; }
-  button.red { background: #c43c3c; }
-  button.grn { background: #2a9d4b; }
-  /* Kasse */
-  #pos { position: fixed; inset: 4vh 4vw; background: #e9edf2; color: #1b2430; border-radius: 12px; display: none; z-index: 5; box-shadow: 0 10px 40px #000a; overflow: hidden; }
-  #pos .top { background: #16324f; color: #fff; padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; }
-  #pos .main { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; padding: 12px; height: calc(100% - 46px); }
-  #pos .col { background: #fff; border-radius: 8px; padding: 10px; overflow: auto; display: flex; flex-direction: column; }
-  #pos table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  #pos th, #pos td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e3e7ec; }
-  #pos td.r, #pos th.r { text-align: right; }
-  #pos tr.sel { background: #d7e8ff; }
-  #pos .total { font-size: 30px; font-weight: 700; text-align: right; margin: 8px 0; }
-  #pos .display { background: #0b1a10; color: #6dff8b; font-family: ui-monospace, Consolas, monospace; padding: 10px; border-radius: 6px; font-size: 18px; min-height: 64px; white-space: pre; }
-  #pos .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-  #pos .keys button { padding: 12px 4px; font-size: 16px; }
-  #pos .plu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
-  #pos .plu button { background: #e0eadf; color: #1b2430; font-size: 13px; padding: 8px 4px; }
-  #pos input, #set input, #set select { font: inherit; padding: 5px 7px; border: 1px solid #aab; border-radius: 5px; }
-  #money button { padding: 8px 2px; font-size: 13px; font-weight: 700; color: #222; }
-  #money .note { background: linear-gradient(135deg,#cfe3c8,#9cc79a); }
-  #money .coin { background: radial-gradient(circle at 35% 35%,#fff3b8,#c9a227); border-radius: 50%; aspect-ratio: 1; }
-  #money .cu { background: radial-gradient(circle at 35% 35%,#ffd2a8,#b8632c); border-radius: 50%; aspect-ratio: 1; }
-  #receipt { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre; background: #fffef5; border: 1px dashed #bbb; padding: 10px; }
-  #set { position: fixed; inset: 4vh 8vw; background: #f2f4f7; color: #1b2430; border-radius: 12px; display: none; z-index: 6; overflow: auto; padding: 16px 22px; }
-  #set h2 { margin-top: 4px; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 8px; padding: 9px 14px; background: #2563eb; color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(1.12); }
+  button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+  button.sec { background: #374151; } button.red { background: #b91c1c; } button.grn { background: #15803d; } button.amber { background: #b45309; }
+  kbd { background: #1f2937; border: 1px solid #4b5563; border-bottom-width: 3px; border-radius: 5px; padding: 1px 7px; font: 600 13px Inter, system-ui; }
+  #load { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: radial-gradient(circle at 50% 40%, #183a2a, #0b1510); }
+  #load .bar { width: min(420px, 80vw); height: 10px; border-radius: 6px; background: #ffffff22; overflow: hidden; }
+  #load .bar div { height: 100%; width: 0; background: linear-gradient(90deg, #22c55e, #facc15); transition: width .2s; }
+  #start { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: linear-gradient(180deg, #0b151088, #0b1510cc); }
+  #start .box { width: min(720px, 92vw); background: #111827ee; border: 1px solid #ffffff1a; padding: 28px 32px; border-radius: 16px; box-shadow: 0 30px 80px #000a; }
+  #start h1 { margin: 0 0 4px; font-size: 38px; line-height: 1.05; }
+  #start p { color: #cbd5e1; margin: 8px 0 14px; }
+  #start .grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 14px; margin-bottom: 18px; }
+  #hud { position: fixed; left: 14px; top: 14px; background: #0b1220b8; backdrop-filter: blur(6px); padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.55; pointer-events: none; border: 1px solid #ffffff14; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #000; pointer-events: none; }
+  #hint { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: #0b1220d0; padding: 8px 16px; border-radius: 10px; font-size: 15px; pointer-events: none; display: none; border: 1px solid #ffffff1a; }
+  #msg { position: fixed; right: 14px; top: 14px; width: 320px; pointer-events: none; z-index: 8; }
+  #msg div { background: #0b1220d8; border-left: 4px solid #22c55e; margin-bottom: 6px; padding: 7px 11px; border-radius: 8px; font-size: 13px; }
+  #bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+  .bubble { position: absolute; transform: translate(-50%, -100%); background: #fff; color: #111; padding: 6px 10px; border-radius: 12px; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 14px #0005; }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  #pos { position: fixed; right: 12px; top: 12px; bottom: 12px; width: 400px; display: none; z-index: 6; background: #0f172aee; border: 1px solid #ffffff1f; border-radius: 14px; box-shadow: 0 20px 60px #000a; flex-direction: column; overflow: auto; }
+  #pos .head { background: #1e3a5f; padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+  #pos .screen { background: #f8fafc; color: #0f172a; margin: 0 10px 8px; border-radius: 8px; flex: 1; min-height: 110px; overflow: auto; font-size: 13px; }
+  #pos table { width: 100%; border-collapse: collapse; }
+  #pos td { padding: 4px 7px; border-bottom: 1px solid #e2e8f0; }
+  #pos td.r { text-align: right; white-space: nowrap; }
+  #pos tr.sel td { background: #dbeafe; }
+  #pos .sum { display: flex; justify-content: space-between; align-items: baseline; margin: 0 12px 8px; font-size: 13px; gap: 8px; }
+  #pos .sum b { font-size: 30px; white-space: nowrap; }
+  #disp { background: #052e16; color: #4ade80; font: 600 15px ui-monospace, Consolas, monospace; margin: 8px 10px; padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; min-height: 54px; }
+  #pos .row { display: flex; gap: 6px; margin: 0 10px 6px; }
+  #pos .row button { flex: 1; padding: 10px 6px; font-size: 14px; }
+  #keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 0 10px 6px; }
+  #keys button { padding: 9px 0; font-size: 16px; background: #334155; }
+  #plu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 0 10px 8px; }
+  #plu button { background: #e7f5e9; color: #14532d; font-size: 12px; padding: 6px 4px; line-height: 1.15; }
+  #drawer { display: none; margin: 0 10px 8px; background: #1f2937; border-radius: 10px; padding: 8px; }
+  #money { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  #money button { padding: 8px 0; font-size: 12px; font-weight: 800; color: #1f2937; }
+  #money .note { background: linear-gradient(135deg, #d9f99d, #86efac); border-radius: 5px; }
+  #money .coin { background: radial-gradient(circle at 35% 35%, #fef3c7, #ca8a04); border-radius: 50%; aspect-ratio: 1; }
+  #money .cu { background: radial-gradient(circle at 35% 35%, #fed7aa, #9a3412); border-radius: 50%; aspect-ratio: 1; }
+  #receipt { position: fixed; left: 14px; bottom: 14px; display: none; z-index: 6; background: #fffef7; color: #111; font: 12px/1.35 ui-monospace, Consolas, monospace; white-space: pre; padding: 12px 14px; border-radius: 4px; box-shadow: 0 10px 30px #0008; max-height: 62vh; overflow: auto; }
+  #posHelp { position: fixed; left: 14px; right: 430px; bottom: 14px; text-align: center; background: #0b1220d0; padding: 7px 14px; border-radius: 10px; font-size: 13px; display: none; z-index: 5; pointer-events: none; }
+  #set { position: fixed; inset: 5vh 8vw; background: #f1f5f9; color: #0f172a; border-radius: 14px; display: none; z-index: 9; overflow: auto; padding: 18px 24px; }
   #set table { border-collapse: collapse; font-size: 14px; }
-  #set td, #set th { padding: 3px 6px; border-bottom: 1px solid #dde; text-align: left; }
-  #set .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 20px; margin-bottom: 14px; }
+  #set td, #set th { padding: 4px 7px; border-bottom: 1px solid #cbd5e1; text-align: left; }
+  #set .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 22px; margin-bottom: 14px; }
   #set label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #set input, #set select { font: inherit; padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 15px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -61,65 +69,38 @@
 </script>
 </head>
 <body>
-<div id="hud"></div>
-<div id="cross"></div>
-<div id="hint"></div>
-<div id="msg"></div>
-
+<div id="load"><h2 style="margin:0">Markt-Simulator</h2><div class="bar"><div id="loadBar"></div></div><div id="loadTxt" style="font-size:13px;color:#a7c4b5">Lade 3D-Modelle, Texturen und Licht …</div></div>
 <div id="start"><div class="box">
-  <h1>🛒 Markt-Simulator</h1>
-  <p>Du führst einen kleinen Supermarkt. Hol Ware aus dem Lager, räume die Regale ein und kassiere deine Kunden ab. Die Kasse arbeitet wie ein echtes Kassensystem: Artikel scannen, PLU-Eingabe, Menge, Storno, bar oder mit Karte zahlen, Bon mit MwSt.-Ausweis und Z-Bericht.</p>
-  <table>
-    <tr><td><kbd>W A S D</kbd> + Maus</td><td>laufen und umschauen</td></tr>
-    <tr><td><kbd>Shift</kbd></td><td>rennen</td></tr>
-    <tr><td><kbd>E</kbd></td><td>nehmen, einräumen, Kasse öffnen, Wagen schieben</td></tr>
-    <tr><td><kbd>Q</kbd></td><td>Karton oder Wagen loslassen</td></tr>
-    <tr><td><kbd>B</kbd></td><td>Ware beim Großhändler bestellen</td></tr>
-    <tr><td><kbd>Tab</kbd></td><td>Einstellungen: Preise, MwSt., Kasse, Markt</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Maus freigeben, Fenster schließen</td></tr>
-  </table>
-  <button id="go">Markt öffnen</button>
-</div></div>
-
-<div id="pos">
-  <div class="top"><b id="posTitle">Kasse 1</b><span id="posInfo"></span><button class="sec" id="posClose">Schließen (Esc)</button></div>
-  <div class="main">
-    <div class="col">
-      <div id="queueInfo" style="font-size:13px;margin-bottom:6px"></div>
-      <table><thead><tr><th>Artikel</th><th class="r">Menge</th><th class="r">Preis</th><th class="r">Summe</th><th>MwSt</th></tr></thead><tbody id="lines"></tbody></table>
-      <div style="flex:1"></div>
-      <div class="total">Summe: <span id="sum">0,00 €</span></div>
-      <div id="receiptWrap" style="display:none"><b>Bon</b><div id="receipt"></div></div>
-    </div>
-    <div class="col">
-      <div class="display" id="disp"></div>
-      <div style="margin-top:8px;display:flex;gap:6px">
-        <button class="grn" id="scanNext" style="flex:1">📷 Nächsten Artikel scannen</button>
-        <button class="grn" id="scanAll">Alle scannen</button>
-      </div>
-      <div id="drawer" style="display:none;margin-top:8px;background:#2b2f36;border-radius:8px;padding:8px">
-        <div style="color:#fff;font-size:14px;margin-bottom:6px">Kassenschublade – Rückgeld abzählen: <b id="handed">0,00 €</b> von <b id="due">0,00 €</b></div>
-        <div id="money" style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px"></div>
-        <div style="display:flex;gap:6px;margin-top:6px"><button class="red" id="handReset">Zurücknehmen</button><button class="grn" id="handGive" style="flex:1">Wechselgeld geben</button></div>
-      </div>
-      <div class="keys" id="keys"></div>
-      <div class="plu" id="plu"></div>
-      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-        <button class="red" id="voidLine">Storno Zeile</button>
-        <button class="red" id="voidAll">Bon abbrechen</button>
-        <button class="sec" id="discount">Rabatt %</button>
-        <button class="sec" id="zrep">Z-Bericht</button>
-      </div>
-      <div style="margin-top:10px;display:flex;gap:6px">
-        <button id="payCash" style="flex:1">💶 Bar (Betrag eingeben)</button>
-        <button id="payCard" style="flex:1">💳 Karte (EC)</button>
-      </div>
-    </div>
+  <h1>Markt-Simulator</h1>
+  <p>Dein Nachbarschaftsmarkt mitten in der Stadt. Räum die Regale ein, bestell Nachschub und kassiere deine Kunden ab. An der Kasse ziehst du jeden Artikel selbst über den Scanner. Obst und Backwaren haben keinen Barcode: Leg sie auf die Waage und tipp die PLU.</p>
+  <div class="grid">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + Maus</span><span>laufen, umsehen · <kbd>Shift</kbd> rennen</span>
+    <span><kbd>E</kbd></span><span>nehmen · an der Kasse Platz nehmen · Wagen schieben · <kbd>E</kbd> halten: einräumen</span>
+    <span><kbd>Q</kbd></span><span>Karton oder Wagen abstellen</span>
+    <span><kbd>B</kbd> · <kbd>Tab</kbd></span><span>Ware bestellen · Einstellungen (Preise, MwSt., Kasse, Grafik)</span>
+    <span>An der Kasse</span><span>Artikel mit gedrückter Maustaste über den roten Scanner auf die Ablage ziehen · <kbd>A</kbd>/<kbd>D</kbd> Blick verschieben · <kbd>Esc</kbd> aufstehen</span>
   </div>
+  <button id="go">Markt aufschließen</button>
+</div></div>
+<div id="hud"></div><div id="cross"></div><div id="hint"></div><div id="msg"></div><div id="bubbles"></div>
+<div id="posHelp">Artikel greifen und über den roten Scanner auf die Ablage ziehen · Obst/Backwaren: auf die Waage legen, dann PLU-Taste · <kbd>A</kbd>/<kbd>D</kbd> Blick · <kbd>Esc</kbd> aufstehen</div>
+<div id="receipt"></div>
+<div id="pos">
+  <div class="head"><b id="posTitle">Kasse 1</b><span id="posInfo"></span></div>
+  <div id="disp"></div>
+  <div class="screen"><table><tbody id="lines"></tbody></table></div>
+  <div class="sum"><span id="custInfo"></span><b id="sum">0,00 €</b></div>
+  <div id="drawer">
+    <div style="font-size:13px;margin-bottom:6px">Wechselgeld abzählen: <b id="handed">0,00 €</b> von <b id="due">0,00 €</b></div>
+    <div id="money"></div>
+    <div class="row" style="margin:6px 0 0"><button class="red" id="handReset">Zurück</button><button class="grn" id="handGive">Wechselgeld geben</button></div>
+  </div>
+  <div id="keys"></div>
+  <div id="plu"></div>
+  <div class="row"><button class="amber" id="total">Summe</button><button id="payCash">Bar</button><button id="payCard">Karte</button></div>
+  <div class="row"><button class="red" id="voidLine">Storno</button><button class="red" id="voidAll">Bon abbr.</button><button class="sec" id="discount">Rabatt %</button><button class="sec" id="zrep">Z-Bericht</button></div>
 </div>
-
 <div id="set"></div>
-
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

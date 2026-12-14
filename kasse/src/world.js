@@ -51,7 +51,7 @@ export function buildWorld(scene) {
 
   // ---------------------------------------------------------------- Materialien
   const M = {
-    floor: pbr('floor', 15, 12, { roughness: 0.9 }),
+    floor: pbr('floor', 15, 12, { roughness: 0.35 }),
     ceiling: pbr('ceiling', 10, 8),
     wall: pbr('wall', 8, 2),
     brick: pbr('brick', 10, 2.2),
@@ -279,6 +279,9 @@ export function buildWorld(scene) {
   W.createFixture('gondel', -10, -7.6, 0, ['nudeln', 'reis']);
   W.createFixture('gondel', -5.5, -7.6, 0, ['schoko', 'chips']);
   W.createFixture('gondel', -10, -2.6, 0, ['wasser', 'cola']);
+  W.createFixture('gondel', -1, -7.6, 0, ['chips', 'schoko']);
+  W.createFixture('gondel', -5.5, -2.6, 0, ['cola', 'wasser']);
+  W.createFixture('gondel', -1, -2.6, 0, ['nudeln', 'reis']);
   W.createFixture('kuehl', -12.2, -11.2, 0, ['milch', null]);
   W.createFixture('obst', 3.3, 5.2, 0, ['aepfel', 'bananen', 'aepfel', 'bananen']);
   // Backstation an der rechten Wand

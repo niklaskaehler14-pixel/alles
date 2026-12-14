@@ -16,18 +16,18 @@ export const BASE = LOCAL ? 'assets/' : 'https://cdn.jsdelivr.net/gh/niklaskaehl
 export const assets = { models: {}, tex: {}, hdri: null, chars: {} };
 
 // Cartoon-Look: statt Fototexturen flache Farben, nur der Boden bekommt ein Fliesenraster
-const FLAT = { floor: '#e4e2dc', ceiling: '#f4f4f2', wall: '#efe9de', asphalt: '#55585e', sidewalk: '#c4c0b6', concrete: '#b3b1aa', brick: '#d8cfc0', brick2: '#c0604a', facade: '#e2d4bc', grass: '#79b84f' };
+const FLAT = { floor: '#dedad2', ceiling: '#3b4048', wall: '#f1ece2', asphalt: '#55585e', sidewalk: '#c4c0b6', concrete: '#b3b1aa', brick: '#d8cfc0', brick2: '#c0604a', facade: '#e2d4bc', grass: '#79b84f' };
 function tileTex(rx, ry) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#cfccc4'; g.fillRect(0, 0, 64, 2); g.fillRect(0, 0, 2, 64);
+  g.fillStyle = '#aaa59a'; g.fillRect(0, 0, 64, 2); g.fillRect(0, 0, 2, 64);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx * 4, ry * 4); t.anisotropy = 4;
   return t;
 }
 export function pbr(key, repeatX, repeatY, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color: FLAT[key] || '#cccccc', map: key === 'floor' ? tileTex(repeatX, repeatY) : null, roughness: 1, ...extra });
+  return new THREE.MeshStandardMaterial({ color: FLAT[key] || '#cccccc', map: key === 'floor' ? tileTex(repeatX, repeatY) : null, roughness: key === 'floor' ? 0.32 : 0.85, ...extra });
 }
 
 export function loadAll(onProgress) {

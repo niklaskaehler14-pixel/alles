@@ -119,7 +119,7 @@ function init() {
   traffic = new Traffic(scene, { lanes: [{ z: 34.2, dir: 1 }, { z: 37.8, dir: -1 }], minX: -110, maxX: 110, count: 14, crosswalkX: 0 });
   for (let i = 0; i < 4; i++) makeCart(13.4 + (i % 2) * 0.15, 15.0 + i * 0.32, Math.PI);
   for (let i = 0; i < 3; i++) makeCart(STORE.doorX - 2.4, 9.4 + i * 0.32, Math.PI);
-  for (let i = 0; i < 12; i++) spawnPedestrian(true);
+  for (let i = 0; i < 8; i++) spawnPedestrian(true);
   setupPost();
   if (settings.quality === 'niedrig') { perf.level = 2; applyPerf(); }
   $('load').style.display = 'none';
@@ -1222,4 +1222,4 @@ function governor(dt) {
 }
 
 // Für automatische Tests
-window.__game = { game, player, customers, pedestrians, line, beltItems, register, settings, chk, spawnCustomer, enterCheckout, leaveCheckout, pressTotal, startCash, startCard, giveChange, enterPlu, onScannerPass, dragTo, release, get W() { return W; }, get traffic() { return traffic; }, camera, scene, get started() { return started; }, set started(v) { started = v; } };
+window.__game = { renderer, game, player, customers, pedestrians, line, beltItems, register, settings, chk, spawnCustomer, enterCheckout, leaveCheckout, pressTotal, startCash, startCard, giveChange, enterPlu, onScannerPass, dragTo, release, get W() { return W; }, get traffic() { return traffic; }, camera, scene, get started() { return started; }, set started(v) { started = v; } };

@@ -23,7 +23,7 @@ const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 
 export class Person {
   constructor() {
-    const useMichelle = Math.random() < 0.55;
+    const useMichelle = false; // Michelle passt nicht zu den Xbot-Animationen (verdrehte Haltung)
     const src = useMichelle ? assets.chars.Michelle : assets.chars.Xbot;
     const model = SkeletonUtils.clone(src.scene);
     model.traverse((o) => {
@@ -37,11 +37,14 @@ export class Person {
       o.material = m;
     });
     // Größe normalisieren
-    const box = new THREE.Box3().setFromObject(model);
-    const hgt = box.max.y - box.min.y;
+    // (genau, mit Skelett und der 0,01-Skalierung der Armatur – sonst werden die Figuren riesig)
     const target = (useMichelle ? 1.62 : 1.72) + (Math.random() - 0.5) * 0.14;
-    model.scale.multiplyScalar(target / hgt);
-    model.position.y = -box.min.y * (target / hgt);
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model, true);
+    model.scale.multiplyScalar(target / Math.max(0.01, box.max.y - box.min.y));
+    model.updateMatrixWorld(true);
+    box.setFromObject(model, true);
+    model.position.y = -box.min.y;
     this.root = new THREE.Group();
     this.root.add(model);
     this.model = model;

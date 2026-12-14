@@ -1,6 +1,7 @@
 // 3D-Vorlagen für alle Artikel. Eine Vorlage besteht aus Teilen (Geometrie + Material), deren
 // Unterkante bei y = 0 liegt und die in x/z zentriert sind. So lassen sich Artikel instanziert ins Regal stellen.
 import * as THREE from 'three';
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { assets } from './assets.js';
 
@@ -102,7 +103,7 @@ function bottleParts(p) {
   const body = new THREE.LatheGeometry(pts, 12);
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: water ? '#d7eefa' : '#2a0d06', roughness: 0.08, metalness: 0, transparent: true, opacity: water ? 0.45 : 0.92,
-    clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: !water,
+    clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: !water,
   });
   const lab = new THREE.CylinderGeometry(0.0455, 0.0455, 0.08, 12, 1, true).translate(0, 0.12, 0);
   const labMat = new THREE.MeshStandardMaterial({ map: labelTexture(p, 512, 256), roughness: 0.45 });
@@ -181,12 +182,40 @@ export function productObject(p) {
   return g;
 }
 
+// Vereinfachte Geometrie für Regalware (hunderte Exemplare, auf dem Bildschirm klein)
+const simplifier = new SimplifyModifier();
+const lowCache = new Map(); // Original-Geometrie -> { geo, users: Set<InstancedMesh> }
+function lowPoly(geo, mesh) {
+  let e = lowCache.get(geo);
+  if (!e) {
+    e = { geo, users: new Set() };
+    lowCache.set(geo, e);
+    if (geo.type === 'RoundedBoxGeometry') {
+      geo.computeBoundingBox();
+      const b = geo.boundingBox, s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+      e.geo = new THREE.BoxGeometry(s.x, s.y, s.z).translate(c.x, c.y, c.z);
+    } else if ((geo.index ? geo.index.count : geo.attributes.position.count) / 3 > 160) {
+      const g = geo.clone();
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      // modify() ist asynchron: bis es fertig ist, wird das Original gezeigt
+      Promise.resolve(simplifier.modify(g, Math.floor(g.attributes.position.count * 0.75))).then((r) => {
+        if (!r || (r.index ? r.index.count : r.attributes.position.count) / 3 < 8) return;
+        e.geo = r;
+        for (const m of e.users) m.geometry = r;
+      }).catch(() => { /* Original behalten */ });
+    }
+  }
+  if (mesh) e.users.add(mesh);
+  return e.geo;
+}
+
 // Instanzierte Darstellung für viele gleiche Artikel (Regal, Kiste)
 export class InstancedProduct {
   constructor(p, capacity, parent) {
     const t = productTemplate(p);
     this.meshes = t.parts.map((pt) => {
-      const m = new THREE.InstancedMesh(pt.geometry, pt.material, capacity);
+      const m = new THREE.InstancedMesh(lowPoly(pt.geometry), pt.material, capacity);
+      lowPoly(pt.geometry, m);
       m.count = 0; m.castShadow = false; m.receiveShadow = true;
       parent.add(m);
       return m;
@@ -201,5 +230,5 @@ export class InstancedProduct {
       m.computeBoundingSphere();
     }
   }
-  dispose() { for (const m of this.meshes) m.parent?.remove(m); }
+  dispose() { for (const m of this.meshes) { m.parent?.remove(m); for (const e of lowCache.values()) e.users.delete(m); } }
 }

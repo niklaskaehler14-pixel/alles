@@ -548,7 +548,7 @@ export function layoutDisplay(d) {
     const { w, d: dep } = d.crate;
     const sx = sz.x + 0.008, sz2 = sz.z + 0.008;
     const nx = Math.max(1, Math.floor(w / sx)), nz = Math.max(1, Math.floor(dep / sz2));
-    for (let layer = 0; layer < 3; layer++) {
+    for (let layer = 0; layer < 2; layer++) {
       const lx = nx - layer, lz = nz - layer;
       if (lx < 1 || lz < 1) break;
       for (let i = 0; i < lx; i++) for (let k = 0; k < lz; k++) {
@@ -561,7 +561,7 @@ export function layoutDisplay(d) {
     const stackable = p.model === 'bar' || p.model === 'butter';
     const sx = sz.x + 0.012, sd = sz.z + 0.01;
     const cols = Math.max(1, Math.floor(len / sx));
-    const rows = Math.max(1, Math.min(6, Math.floor(depth / sd)));
+    const rows = Math.max(1, Math.min(2, Math.floor(depth / sd)));
     const levelH = levels.length > 1 ? levels[1] - levels[0] : 0.4;
     const stack = stackable ? Math.max(1, Math.min(4, Math.floor((levelH - 0.06) / sz.y))) : 1;
     const used = cols * sx;

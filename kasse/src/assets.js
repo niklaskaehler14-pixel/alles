@@ -46,7 +46,7 @@ export function loadAll(onProgress) {
     }
   }
   jobs.push(rgbeLoader.loadAsync(`${BASE}hdri/sky.hdr`).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; assets.hdri = t; }));
-  for (const c of ['Xbot', 'Michelle']) {
+  for (const c of ['Xbot']) {
     jobs.push(gltfLoader.loadAsync(`${BASE}chars/${c}.glb`).then((g) => { assets.chars[c] = g; }));
   }
   return Promise.all(jobs);

@@ -58,3 +58,22 @@ export const DEFAULT_SETTINGS = {
 export function productById(id) {
   return PRODUCTS.find((p) => p.id === id);
 }
+
+// Lizenzen schalten Sortimente frei (wie in gängigen Supermarkt-Simulatoren): Ladenlevel + Preis in Cent
+export const LICENSES = [
+  { id: 'basis', name: 'Grundsortiment', level: 1, price: 0, products: ['aepfel', 'bananen', 'nudeln', 'reis', 'schoko', 'chips', 'wasser', 'cola', 'milch', 'broetchen', 'croissant'] },
+  { id: 'vorrat', name: 'Kaffee & Konserven', level: 2, price: 40000, products: ['kaffee', 'fisch', 'kondensmilch', 'salz'] },
+  { id: 'frische', name: 'Obst & Gemüse Plus', level: 2, price: 55000, products: ['zitronen', 'avocado', 'kiwi', 'zwiebeln', 'suesskartoffel'] },
+  { id: 'molkerei', name: 'Molkerei', level: 3, price: 70000, products: ['butter'] },
+  { id: 'drogerie', name: 'Drogerie', level: 4, price: 90000, products: ['wasch'] },
+  { id: 'wein', name: 'Wein & Sekt', level: 5, price: 150000, products: ['rotwein', 'weisswein', 'sekt'] },
+];
+// Möbel, die im Baumodus gekauft und frei platziert werden können
+export const FIXTURES = [
+  { type: 'wand', name: 'Wandregal (einseitig)', level: 1, price: 25000 },
+  { type: 'gondel', name: 'Gondelregal (doppelseitig)', level: 1, price: 40000 },
+  { type: 'obst', name: 'Obsttisch (4 Kisten)', level: 2, price: 35000 },
+  { type: 'kuehl', name: 'Kühlregal', level: 3, price: 90000 },
+];
+// Erfahrungspunkte bis zum nächsten Ladenlevel
+export const LEVEL_XP = [0, 40, 120, 250, 450, 700, 1000, 1400, 1900, 2500];

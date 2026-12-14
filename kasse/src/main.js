@@ -5,7 +5,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { PRODUCTS, DEFAULT_SETTINGS, productById } from './data.js';
+import { PRODUCTS, DEFAULT_SETTINGS, productById, LICENSES, FIXTURES, LEVEL_XP } from './data.js';
 import { Register, euro, customerCash } from './pos.js';
 import { assets, loadAll } from './assets.js';
 import { buildWorld, layoutDisplay, refreshDisplay, drawTag, CHECKOUTS, STORE, canvasTex } from './world.js';
@@ -22,10 +22,19 @@ for (const p of PRODUCTS) Object.assign(p, saved.products?.[p.id] || {});
 function save() {
   const products = {};
   for (const p of PRODUCTS) products[p.id] = { price: p.price, cost: p.cost, vat: p.vat, pfand: p.pfand };
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ settings, products, displays: W.displays.map((d) => d.pid) })); } catch { /* kein Speicher */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ settings, products })); } catch { /* kein Speicher */ }
 }
 
-const game = { money: 50000, rating: 3.6, minutes: 8 * 60, day: 1, served: 0, spawnTimer: 2, orderQueue: [], shrink: 0 };
+const game = { money: 250000, rating: 3.6, minutes: 8 * 60, day: 1, served: 0, spawnTimer: 2, orderQueue: [], shrink: 0, xp: 0, level: 1, licenses: new Set(['basis']), day0: null };
+const licensed = (pid) => LICENSES.some((l) => game.licenses.has(l.id) && l.products.includes(pid));
+function addXp(n) {
+  game.xp += n;
+  while (game.level < LEVEL_XP.length && game.xp >= LEVEL_XP[game.level]) {
+    game.level++;
+    chime();
+    toast(`Ladenlevel ${game.level} erreicht! Neue Lizenzen und Möbel verfügbar (Tab → Lizenzen, B → Bauen).`);
+  }
+}
 const register = new Register(settings);
 register.now = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setMinutes(Math.floor(game.minutes % 1440)); return d; };
 
@@ -87,7 +96,7 @@ function init() {
   scene.backgroundIntensity = 0.9;
   scene.environment = pmrem.fromEquirectangular(assets.hdri).texture;
   scene.environmentIntensity = 0.55;
-  const sm = settings.quality === 'niedrig' ? 2048 : 4096;
+  const sm = settings.quality === 'hoch' ? 4096 : 2048;
   sun.shadow.mapSize.set(sm, sm);
   W = buildWorld(scene);
   if (settings.quality !== 'hoch') {
@@ -100,9 +109,7 @@ function init() {
     }
   }
   scene.updateMatrixWorld(true);
-  const savedPids = Array.isArray(saved.displays) && saved.displays.length === W.displays.length ? saved.displays : null;
-  W.displays.forEach((d, i) => {
-    if (savedPids && productById(savedPids[i])) d.pid = savedPids[i];
+  W.displays.forEach((d) => {
     layoutDisplay(d);
     d.count = Math.round(d.capacity * (0.55 + Math.random() * 0.3));
     refreshDisplay(d);
@@ -112,16 +119,17 @@ function init() {
     ex.add(W.doors.doorL); ex.add(W.doors.doorR);
     for (const C of CHECKOUTS) for (const g of C.scanGlass || []) ex.add(g);
     for (const L of W.trafficLights) for (const m of [...L.lights, ...L.ped]) ex.add(m);
+    for (const f of W.fixtures) ex.add(f.group);
     const n = mergeStatic(scene, ex);
     console.info(`Statische Meshes zusammengefasst: ${n}`);
   }
-  for (const p of PRODUCTS) for (let i = 0; i < 2; i++) stockBox(p.id, p.box);
-  traffic = new Traffic(scene, { lanes: [{ z: 34.2, dir: 1 }, { z: 37.8, dir: -1 }], minX: -110, maxX: 110, count: 14, crosswalkX: 0 });
+  for (const p of PRODUCTS) if (licensed(p.id)) stockBox(p.id, p.box);
+  traffic = new Traffic(scene, { lanes: [{ z: 34.2, dir: 1 }, { z: 37.8, dir: -1 }], minX: -110, maxX: 110, count: 8, crosswalkX: 0 });
   for (let i = 0; i < 4; i++) makeCart(13.4 + (i % 2) * 0.15, 15.0 + i * 0.32, Math.PI);
   for (let i = 0; i < 3; i++) makeCart(STORE.doorX - 2.4, 9.4 + i * 0.32, Math.PI);
-  for (let i = 0; i < 8; i++) spawnPedestrian(true);
+  for (let i = 0; i < 6; i++) spawnPedestrian(true);
   setupPost();
-  if (settings.quality === 'niedrig') { perf.level = 2; applyPerf(); }
+  perf.level = { hoch: 0, mittel: 1, niedrig: 2 }[settings.quality] ?? 1; applyPerf();
   $('load').style.display = 'none';
   $('start').style.display = 'flex';
   updateScreens();
@@ -264,7 +272,7 @@ function updateHud() {
   if (player.box) carry = `Karton ${productById(player.box.pid).name} (${player.box.count})`;
   if (player.cart) carry += ` · Wagen ${player.cart.boxes.length}/4`;
   $('hud').innerHTML = `<b>${settings.storeName}</b><br>Tag ${game.day} · ${clockStr()} Uhr · ${settings.storeOpen && isOpenHour() ? '<span style="color:#4ade80">geöffnet</span>' : '<span style="color:#f87171">geschlossen</span>'}<br>`
-    + `Konto: <b>${euro(game.money)}</b><br>Bewertung: ${'★'.repeat(r)}${'☆'.repeat(5 - r)} ${game.rating.toFixed(1)}<br>Kunden im Markt: ${customers.length} · an der Kasse: ${line.length}<br>In der Hand: ${carry}`;
+    + `Konto: <b>${euro(game.money)}</b> · Level ${game.level}<br>Bewertung: ${'★'.repeat(r)}${'☆'.repeat(5 - r)} ${game.rating.toFixed(1)}<br>Kunden im Markt: ${customers.length} · an der Kasse: ${line.length}<br>In der Hand: ${carry}`;
 }
 
 // ---------------------------------------------------------------- Spieler
@@ -280,7 +288,9 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyE' && !e.repeat) { interact(false); eHeld = 0; }
   if (e.code === 'KeyQ') drop();
-  if (e.code === 'KeyB') toggleSettings(true, 'order');
+  if (e.code === 'KeyB') toggleBuild();
+  if (e.code === 'KeyR' && build.sel) { build.rot = (build.rot + 1) % 4; updateGhost(); }
+  if (e.code === 'KeyX' && build.active) sellFixture();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 canvas.addEventListener('click', () => { if (mode === 'walk' && started) canvas.requestPointerLock?.(); });
@@ -354,6 +364,7 @@ function hintFor(t) {
   if (!t) return '';
   if (t.kind === 'display') {
     const d = t.display, p = productById(d.pid);
+    if (!p) return player.box ? `Leeres Fach – [E] mit ${productById(player.box.pid).name} belegen` : player.cart?.boxes.length ? 'Leeres Fach – Karton aus dem Wagen in die Hand nehmen, dann [E]' : 'Leeres Fach – Karton holen und einräumen';
     const info = `${p.name} · ${euro(p.price)}${p.perKg ? '/kg' : ''} · ${d.count}/${d.capacity}`;
     if (player.box) {
       if (player.box.pid === d.pid) return `${info} – [E] halten: einräumen`;
@@ -430,6 +441,121 @@ function drop() {
   }
   if (player.cart) { player.cart = null; toast('Wagen abgestellt.'); }
 }
+
+// ---------------------------------------------------------------- Baumodus: Möbel kaufen, platzieren, verkaufen
+const build = { active: false, sel: null, rot: 0, ghost: null, valid: false, pos: new THREE.Vector2() };
+const buildPanel = document.createElement('div');
+buildPanel.id = 'build';
+buildPanel.style.cssText = 'position:fixed;left:12px;bottom:12px;background:rgba(15,23,42,.92);color:#fff;padding:12px 14px;border-radius:10px;font:14px system-ui;display:none;max-width:340px;z-index:20';
+document.body.append(buildPanel);
+function renderBuild() {
+  buildPanel.innerHTML = `<b>Baumodus</b> · Level ${game.level} · ${euro(game.money)}<br><small>Möbel wählen (1–${FIXTURES.length}), mit Linksklick platzieren, [R] drehen, [X] anvisiertes Möbel verkaufen (50 %), [B] fertig</small>`
+    + FIXTURES.map((f, i) => {
+      const lock = game.level < f.level;
+      return `<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:${build.sel === f ? '#15803d' : '#1e293b'};opacity:${lock ? 0.5 : 1}">${i + 1}. ${f.name} – ${euro(f.price)}${lock ? ` · ab Level ${f.level}` : ''}</div>`;
+    }).join('');
+}
+function toggleBuild(force) {
+  if (mode === 'checkout' || mode === 'settings' || !W) return;
+  build.active = force ?? !build.active;
+  buildPanel.style.display = build.active ? 'block' : 'none';
+  if (!build.active) selectFixture(null);
+  renderBuild();
+}
+function selectFixture(f) {
+  build.sel = f;
+  if (build.ghost) { scene.remove(build.ghost); build.ghost = null; }
+  if (f) {
+    const [w, d] = W.FIXTURE_SIZE[f.type];
+    build.ghost = new THREE.Mesh(new THREE.BoxGeometry(w, 1.8, d), new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.35, depthWrite: false }));
+    build.ghost.position.y = 0.9;
+    scene.add(build.ghost);
+  }
+  renderBuild();
+}
+addEventListener('keydown', (e) => {
+  if (!build.active || mode !== 'walk') return;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= FIXTURES.length) {
+    const f = FIXTURES[n - 1];
+    if (game.level < f.level) { toast(`${f.name} gibt es ab Ladenlevel ${f.level}.`); return; }
+    selectFixture(build.sel === f ? null : f);
+  }
+  if (e.code === 'Escape') toggleBuild(false);
+});
+function fixtureRect(type, x, z, rot) {
+  const [w, d] = W.FIXTURE_SIZE[type];
+  const hw = rot % 2 ? d / 2 : w / 2, hd = rot % 2 ? w / 2 : d / 2;
+  return [x - hw, x + hw, z - hd, z + hd];
+}
+function placementOk(r) {
+  // im Verkaufsraum, nicht im Kassen- und Eingangsbereich, mit Gang (0,9 m) zu anderen Möbeln
+  if (r[0] < STORE.x0 + 0.1 || r[1] > STORE.x1 - 0.1 || r[2] < STORE.z0 + 0.1 || r[3] > STORE.z1 - 0.6) return false;
+  if (r[0] < -5 && r[3] > 3.6) return false;
+  if (r[1] > 7.5 && r[3] > 8.5) return false;
+  const gap = 0.9;
+  for (const o of W.obstacles) if (r[0] < o[1] + gap && r[1] > o[0] - gap && r[2] < o[3] + gap && r[3] > o[2] - gap) {
+    // Wände und Wandmöbel dürfen direkt anliegen
+    if (r[0] < o[1] && r[1] > o[0] && r[2] < o[3] && r[3] > o[2]) return false;
+    const isWall = (o[1] - o[0] > 20) || (o[3] - o[2] > 20);
+    if (!isWall) return false;
+  }
+  const p = player.pos;
+  if (p.x > r[0] - 0.3 && p.x < r[1] + 0.3 && p.z > r[2] - 0.3 && p.z < r[3] + 0.3) return false;
+  return true;
+}
+function updateGhost() {
+  if (!build.sel || !build.ghost) return;
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 14;
+  const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit) || hit.distanceTo(camera.position) > 14) { build.ghost.visible = false; build.valid = false; return; }
+  const x = Math.round(hit.x * 4) / 4, z = Math.round(hit.z * 4) / 4;
+  build.pos.set(x, z);
+  build.ghost.visible = true;
+  build.ghost.position.set(x, 0.9, z);
+  build.ghost.rotation.y = build.rot * Math.PI / 2;
+  build.valid = placementOk(fixtureRect(build.sel.type, x, z, build.rot)) && game.money >= build.sel.price;
+  build.ghost.material.color.set(build.valid ? '#22c55e' : '#ef4444');
+}
+function placeFixture() {
+  const f = build.sel;
+  if (!f || !build.valid) { if (f) toast(game.money < f.price ? 'Nicht genug Geld.' : 'Hier ist kein Platz (Gang frei lassen, nicht vor Kasse/Eingang).'); return; }
+  game.money -= f.price;
+  const fx = W.createFixture(f.type, build.pos.x, build.pos.y, build.rot, []);
+  for (const d of fx.displays) layoutDisplay(d);
+  W.rebuildNav();
+  repathCustomers();
+  beep(700, 0.08, 'triangle', 0.05);
+  toast(`${f.name} aufgestellt. Ware mit [E] einräumen – leere Fächer übernehmen den Artikel aus dem Karton.`);
+  updateGhost(); renderBuild();
+}
+function sellFixture() {
+  const t = findTarget();
+  const fx = t?.display?.fixture;
+  if (!fx) { toast('Ziele auf ein Regal, um es zu verkaufen.'); return; }
+  if (customers.some((c) => c.display && fx.displays.includes(c.display) && (c.state === 'toShelf' || c.state === 'pick'))) { toast('Da steht gerade ein Kunde.'); return; }
+  for (const d of fx.displays) if (d.count && d.pid) stockBox(d.pid, d.count);
+  const info = FIXTURES.find((f) => f.type === fx.type);
+  game.money += Math.round((info?.price || 0) / 2);
+  W.removeFixture(fx);
+  W.rebuildNav();
+  repathCustomers();
+  toast(`Verkauft. Ware zurück ins Lager, ${euro(Math.round((info?.price || 0) / 2))} erstattet.`);
+  renderBuild();
+}
+function repathCustomers() {
+  for (const c of customers) {
+    if (c.state === 'toShelf') nextTargetAgain(c);
+    else if (c.path.length) { const end = c.path[c.path.length - 1]; pathTo(c, end.x, end.y); }
+  }
+}
+function nextTargetAgain(c) {
+  if (!W.displays.includes(c.display)) { nextTarget(c); return; }
+  const ap = c.display.approach(); pathTo(c, ap.x, ap.y);
+}
+canvas.addEventListener('mousedown', (e) => {
+  if (mode === 'walk' && build.active && build.sel && document.pointerLockElement === canvas && e.button === 0) placeFixture();
+});
 
 // ---------------------------------------------------------------- Bewegung von Personen (Kunden + Passanten)
 const customers = [];
@@ -538,7 +664,7 @@ function spawnCustomer() {
   person.root.position.set(fromLeft ? -40 : 40, 0, 30.2);
   scene.add(person.root);
   const n = 2 + Math.floor(Math.random() * 4);
-  const pool = PRODUCTS.slice().sort(() => Math.random() - 0.5).slice(0, n);
+  const pool = PRODUCTS.filter((p) => licensed(p.id)).sort(() => Math.random() - 0.5).slice(0, n);
   const list = pool.map((p) => ({ pid: p.id, qty: p.perKg ? 3 + Math.floor(Math.random() * 4) : 1 + Math.floor(Math.random() * (p.price < 150 ? 3 : 2)) }));
   const c = {
     person, root: person.root, name: NAMES[Math.floor(Math.random() * NAMES.length)], list, carried: [], path: [],
@@ -849,8 +975,33 @@ function pressTotal() {
   if (!readyToPay()) return;
   const c = line[0];
   chk.msg = `ZU ZAHLEN ${euro(register.totals().total)}`;
-  if (c) say(c, c.method === 'karte' ? 'Mit Karte, bitte.' : 'Ich zahle bar.', 3);
   renderPos();
+  if (!c || chk.mode !== 'scan') return;
+  // Der Kunde entscheidet, wie er bezahlt
+  if (c.method === 'karte') {
+    say(c, 'Mit Karte, bitte.', 3);
+    chk.mode = 'terminal'; chk.input = '';
+    chk.msg = `Kunde zahlt mit KARTE\nBetrag ${euro(register.totals().total)} ins Terminal tippen, OK`;
+    renderPos();
+  } else {
+    say(c, 'Ich zahle bar.', 2);
+    setTimeout(() => { if (chk.mode === 'scan' && line[0] === c) startCash(); }, 900);
+  }
+}
+function confirmTerminal() {
+  const entered = parseInt(chk.input || '0', 10), t = register.totals();
+  if (entered !== t.total) {
+    beep(300, 0.25, 'sawtooth'); chk.input = '';
+    chk.msg = `Falscher Betrag im Terminal (${euro(entered)})!\nZu zahlen: ${euro(t.total)}`;
+    if (line[0]) { say(line[0], entered > t.total ? 'Moment, das ist zu viel!' : 'Das ist zu wenig …', 2.5); line[0].termErr = (line[0].termErr || 0) + 1; }
+    renderPos(); return;
+  }
+  chk.mode = 'scan';
+  startCard();
+}
+function pay(kind) {
+  if (line[0]) { pressTotal(); return; } // mit Kunde entscheidet der Kunde
+  if (kind === 'karte') startCard(); else startCash();
 }
 function startCash() {
   if (!readyToPay()) return;
@@ -866,7 +1017,6 @@ function startCash() {
 function startCard() {
   if (!readyToPay()) return;
   const c = line[0];
-  if (c && c.method === 'bar') { say(c, 'Nee, ich zahle bar.', 2.5); return; }
   chk.mode = 'card'; chk.msg = 'Kartenterminal: Karte einstecken …'; renderPos();
   setTimeout(() => { if (chk.mode === 'card') { chk.msg = 'PIN-Eingabe …'; renderPos(); } }, 1000);
   setTimeout(() => {
@@ -905,6 +1055,7 @@ function finish(method, given, trueGiven, handDiff) {
   try { res = register.pay(method, given, trueGiven); } catch (e) { chk.msg = e.message; renderPos(); return; }
   beep(1200, 0.08, 'sine'); setTimeout(() => beep(1600, 0.12, 'sine'), 90);
   game.money += method === 'bar' ? trueGiven - res.change : res.totals.total;
+  game.dayRevenue = (game.dayRevenue || 0) + res.totals.total; game.dayCustomers = (game.dayCustomers || 0) + 1;
   $('receipt').textContent = res.text; $('receipt').style.display = 'block';
   chk.msg = method === 'bar' ? `Rückgeld: ${euro(res.change)}\nDanke!` : 'Zahlung erfolgt – Danke!';
   if (c) {
@@ -914,12 +1065,14 @@ function finish(method, given, trueGiven, handDiff) {
     const over = lines.reduce((s, l) => s + (l.over || 0) + (l.wrongPid ? 1 : 0), 0);
     if (doubles) { mood -= 0.3; say(c, 'Das haben Sie doppelt berechnet!', 3.5); }
     else if (over) { mood -= 0.25; say(c, 'Da stimmt was nicht auf dem Bon!', 3.5); }
+    if (c.termErr) mood -= 0.1 * c.termErr;
     if (method === 'bar' && handDiff > 0) { mood -= 0.3; say(c, `Da fehlen ${euro(handDiff)} Wechselgeld!`, 3.5); }
     else if (method === 'bar' && handDiff < 0) setTimeout(() => say(c, 'Oh, das war zu viel Wechselgeld … danke!', 3), 1200);
     for (const u of mine.filter((b) => b.scans === 0)) { const p = productById(u.pid); game.shrink += p.perKg ? Math.round(p.price * (u.weight || 0)) : p.price; }
     if (!doubles && !over && handDiff <= 0) setTimeout(() => say(c, BYE[Math.floor(Math.random() * BYE.length)], 2.5), 600);
     game.rating = THREE.MathUtils.clamp(game.rating + mood, 0.5, 5);
     game.served++;
+    addXp(3 + lines.length);
     for (const b of mine) { scene.remove(b.obj); beltItems.splice(beltItems.indexOf(b), 1); }
     c.paid = true;
     leave(c);
@@ -934,7 +1087,7 @@ function pressKey(k) {
   else if (k === '⌫') chk.input = chk.input.slice(0, -1);
   else if (k === 'X') { chk.qty = Math.max(1, parseInt(chk.input || '1', 10)); chk.input = ''; chk.msg = `Menge ${chk.qty} ×`; }
   else if (k === 'PLU') { if (chk.input) { enterPlu(chk.input, chk.qty); chk.input = ''; chk.qty = 1; } return; }
-  else if (k === 'OK') { if (chk.mode === 'change') return giveChange(); if (chk.mode === 'cash') return confirmCash(); if (chk.input) return pressKey('PLU'); return pressTotal(); }
+  else if (k === 'OK') { if (chk.mode === 'change') return giveChange(); if (chk.mode === 'cash') return confirmCash(); if (chk.mode === 'terminal') return confirmTerminal(); if (chk.input) return pressKey('PLU'); return pressTotal(); }
   else if (/^\d+$/.test(k)) { if (chk.input.length < 13) chk.input += k; }
   else if (k.endsWith('€')) chk.input = String(parseInt(k, 10) * 100);
   renderPos();
@@ -963,9 +1116,9 @@ function renderPos() {
   $('sum').textContent = euro(t.total);
   $('custInfo').textContent = custInfo();
   let inp = chk.input;
-  if (chk.mode === 'cash') inp = euro(parseInt(inp || '0', 10));
+  if (chk.mode === 'cash' || chk.mode === 'terminal') inp = euro(parseInt(inp || '0', 10));
   if (chk.mode === 'change') inp = euro(chk.entered);
-  $('disp').textContent = `${chk.msg}\n${chk.mode === 'cash' || chk.mode === 'change' ? 'GEGEBEN: ' : chk.qty > 1 ? `${chk.qty} × ` : '> '}${inp}`;
+  $('disp').textContent = `${chk.msg}\n${chk.mode === 'terminal' ? 'TERMINAL: ' : chk.mode === 'cash' || chk.mode === 'change' ? 'GEGEBEN: ' : chk.qty > 1 ? `${chk.qty} × ` : '> '}${inp}`;
   $('drawer').style.display = chk.mode === 'change' ? 'block' : 'none';
   $('keys').style.display = chk.mode === 'change' ? 'none' : 'grid';
   if (chk.mode === 'change') { $('handed').textContent = euro(chk.handed); $('due').textContent = euro(chk.entered - t.total); }
@@ -1018,8 +1171,8 @@ function updateScreens() {
   $('handReset').onclick = () => { chk.handed = 0; renderPos(); };
   $('handGive').onclick = giveChange;
   $('total').onclick = pressTotal;
-  $('payCash').onclick = startCash;
-  $('payCard').onclick = startCard;
+  $('payCash').onclick = () => pay('bar');
+  $('payCard').onclick = () => pay('karte');
   $('voidLine').onclick = voidLine;
   $('voidAll').onclick = voidAll;
   $('lines').onclick = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) { chk.sel = +tr.dataset.i; renderPos(); } };
@@ -1053,7 +1206,7 @@ function stockSummary(pid) {
 }
 const KIND = { regal: 'Regal', kuehl: 'Kühlregal', back: 'Backstation', kiste: 'Obstkiste' };
 function renderSettings() {
-  const tabs = [['kasse', 'Kasse'], ['artikel', 'Artikel & Preise'], ['regale', 'Regale'], ['order', 'Bestellen'], ['markt', 'Markt & Grafik']];
+  const tabs = [['kasse', 'Kasse'], ['artikel', 'Artikel & Preise'], ['regale', 'Regale'], ['order', 'Bestellen'], ['lizenzen', 'Lizenzen'], ['markt', 'Markt & Grafik']];
   let h = `<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:4px 0">Einstellungen</h2><button class="sec" data-close>Schließen (Tab)</button></div>`;
   h += `<div style="display:flex;gap:6px;margin:10px 0 14px;flex-wrap:wrap">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === setTab ? '' : 'sec'}">${n}</button>`).join('')}</div>`;
   const inp = (key, type = 'text', extra = '') => `<input data-set="${key}" type="${type}" value="${String(settings[key]).replace(/"/g, '&quot;')}" ${extra}>`;
@@ -1089,16 +1242,24 @@ function renderSettings() {
   } else if (setTab === 'regale') {
     h += `<table><tr><th>Nr.</th><th>Platz</th><th>Artikel</th><th>Bestand</th></tr>`;
     W.displays.forEach((d, i) => {
-      h += `<tr><td>${i + 1}</td><td>${KIND[d.kind]}</td><td><select data-disp="${i}">${PRODUCTS.map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${p.name}</option>`).join('')}</select></td><td>${d.count}/${d.capacity}</td></tr>`;
+      h += `<tr><td>${i + 1}</td><td>${KIND[d.kind]}</td><td><select data-disp="${i}"><option value="" ${d.pid ? '' : 'selected'}>– leer –</option>${PRODUCTS.filter((p) => licensed(p.id) || p.id === d.pid).map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${p.name}</option>`).join('')}</select></td><td>${d.count}/${d.capacity}</td></tr>`;
     });
     h += '</table><p style="font-size:13px;color:#475569">Beim Umbelegen kommt vorhandene Ware als Karton zurück ins Lager.</p>';
   } else if (setTab === 'order') {
     h += `<p>Kontostand: <b>${euro(game.money)}</b> · Lieferung nach ca. 15 Sekunden ins Lager (hinten rechts, Tür „LAGER“).</p><table><tr><th>Artikel</th><th>Regal</th><th>Lager</th><th>Karton</th><th>EK je Karton</th><th></th></tr>`;
-    for (const p of PRODUCTS) {
+    for (const p of PRODUCTS.filter((x) => licensed(x.id))) {
       const s = stockSummary(p.id);
       h += `<tr><td>${p.name}</td><td>${s.shelf}</td><td>${s.store}</td><td>${p.box} Stk</td><td>${euro(p.cost * p.box)}</td><td><button data-order="${p.id}">Bestellen</button></td></tr>`;
     }
     h += `</table>${game.orderQueue.length ? `<p>Unterwegs: ${game.orderQueue.map((o) => productById(o.pid).name).join(', ')}</p>` : ''}`;
+  } else if (setTab === 'lizenzen') {
+    const next = LEVEL_XP[game.level];
+    h += `<p>Ladenlevel <b>${game.level}</b> · Erfahrung ${game.xp}${next ? ` / ${next}` : ''} (jeder bediente Kunde bringt Erfahrung) · Konto <b>${euro(game.money)}</b></p><table><tr><th>Lizenz</th><th>Artikel</th><th>ab Level</th><th>Preis</th><th></th></tr>`;
+    for (const l of LICENSES) {
+      const have = game.licenses.has(l.id);
+      h += `<tr><td>${l.name}</td><td>${l.products.map((id) => productById(id).name.split(' ')[0]).join(', ')}</td><td>${l.level}</td><td>${l.price ? euro(l.price) : '–'}</td><td>${have ? '✔ aktiv' : game.level < l.level ? 'gesperrt' : `<button data-lic="${l.id}">Kaufen</button>`}</td></tr>`;
+    }
+    h += '</table><p style="font-size:13px;color:#475569">Kunden fragen nur nach Artikeln, für die du eine Lizenz hast. Fehlt die Ware im Regal, sinkt die Bewertung.</p>';
   } else if (setTab === 'markt') {
     h += `<div class="grid">
       <label>Markt geöffnet ${box2('storeOpen')}</label>
@@ -1114,7 +1275,12 @@ $('set').addEventListener('click', (e) => {
   const t = e.target;
   if (t.dataset.close !== undefined) toggleSettings(false);
   else if (t.dataset.tab) { setTab = t.dataset.tab; renderSettings(); }
-  else if (t.dataset.order) {
+  else if (t.dataset.lic) {
+    const l = LICENSES.find((x) => x.id === t.dataset.lic);
+    if (game.money < l.price) { toast('Nicht genug Geld für die Lizenz.'); return; }
+    game.money -= l.price; game.licenses.add(l.id); chime();
+    toast(`Lizenz „${l.name}“ gekauft – jetzt unter „Bestellen“ verfügbar.`); renderSettings();
+  } else if (t.dataset.order) {
     const p = productById(t.dataset.order), cost = p.cost * p.box;
     if (game.money < cost) { toast('Nicht genug Geld auf dem Konto.'); return; }
     game.money -= cost; game.orderQueue.push({ pid: p.id, eta: 15 });
@@ -1137,7 +1303,7 @@ $('set').addEventListener('change', (e) => {
   } else if (t.dataset.disp) {
     const d = W.displays[+t.dataset.disp];
     if (d.count) { if (stockBox(d.pid, d.count)) toast(`${d.count} × ${productById(d.pid).name} als Karton ins Lager.`); else toast('Lager voll – Ware verloren.'); }
-    d.pid = t.value; d.count = 0; layoutDisplay(d); renderSettings();
+    d.pid = t.value || null; d.count = 0; layoutDisplay(d); renderSettings();
   }
   save();
 });
@@ -1156,6 +1322,7 @@ function tick() {
   if (started) {
     const night = !isOpenHour() && !customers.length;
     game.minutes += dt * (night ? 30 : 1);
+    if (!isOpenHour() && !customers.length && game.minutes % 1440 >= 20 * 60 && !game.dayShown && mode === 'walk') showDayEnd();
     if (Math.floor(game.minutes / 1440) + 1 > game.day) { game.day = Math.floor(game.minutes / 1440) + 1; toast(`Tag ${game.day} beginnt.`); }
     game.spawnTimer -= dt;
     if (game.spawnTimer <= 0) {
@@ -1187,6 +1354,7 @@ function tick() {
   updateBelt(dt);
   updateBubbles(dt);
   if (mode === 'walk' && started) {
+    if (build.active) updateGhost();
     target = findTarget();
     if (keys.KeyE && target?.kind === 'display') { eHeld += dt; if (eHeld > 0.3) { eHeld -= 0.09; interact(true); } }
     const h = hintFor(target);
@@ -1221,5 +1389,24 @@ function governor(dt) {
   }
 }
 
+// Tagesabschluss
+function showDayEnd() {
+  game.dayShown = true;
+  document.exitPointerLock?.();
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:50;font:16px system-ui';
+  el.innerHTML = `<div style="background:#fff;color:#111;padding:24px 28px;border-radius:12px;min-width:300px">
+    <h2 style="margin:0 0 10px">Feierabend – Tag ${game.day}</h2>
+    <p>Umsatz: <b>${euro(game.dayRevenue || 0)}</b><br>Kunden bedient: <b>${game.dayCustomers || 0}</b><br>Bewertung: ${game.rating.toFixed(1)} ★<br>Ladenlevel ${game.level} (${game.xp} EP)<br>Kontostand: <b>${euro(game.money)}</b></p>
+    <button id="nextDay" style="padding:10px 16px;font-size:16px;border:0;border-radius:8px;background:#15803d;color:#fff;cursor:pointer">Nächster Tag</button></div>`;
+  document.body.append(el);
+  el.querySelector('#nextDay').onclick = () => {
+    el.remove();
+    game.minutes = (Math.floor(game.minutes / 1440) + 1) * 1440 + 7 * 60 + 55;
+    game.dayRevenue = 0; game.dayCustomers = 0; game.dayShown = false;
+    canvas.requestPointerLock?.();
+  };
+}
+
 // Für automatische Tests
-window.__game = { renderer, game, player, customers, pedestrians, line, beltItems, register, settings, chk, spawnCustomer, enterCheckout, leaveCheckout, pressTotal, startCash, startCard, giveChange, enterPlu, onScannerPass, dragTo, release, get W() { return W; }, get traffic() { return traffic; }, camera, scene, get started() { return started; }, set started(v) { started = v; } };
+window.__game = { build, toggleBuild, selectFixture, placeFixture, updateGhost, renderer, game, player, customers, pedestrians, line, beltItems, register, settings, chk, spawnCustomer, enterCheckout, leaveCheckout, pressTotal, startCash, startCard, giveChange, enterPlu, onScannerPass, dragTo, release, get W() { return W; }, get traffic() { return traffic; }, camera, scene, get started() { return started; }, set started(v) { started = v; } };

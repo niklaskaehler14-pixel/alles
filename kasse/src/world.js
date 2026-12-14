@@ -171,45 +171,21 @@ export function buildWorld(scene) {
     for (let x = -12; x <= 12; x += 6) box(2.4, 0.05, 0.16, M.led, x, H - 0.03, -16, scene, false);
   }
 
-  // ---------------------------------------------------------------- Warenträger
+  // ---------------------------------------------------------------- Warenträger (frei platzierbar)
   const addDisplay = (d) => { W.displays.push(d); return d; };
-  // Gondelregal: Länge 3.4, doppelseitig, Böden auf 4 Ebenen
   const LEVELS = [0.14, 0.56, 0.98, 1.4];
   const LEN = 3.4, DEPTH = 0.96;
   const pegTex = canvasTex(256, 256, (g, w) => { g.fillStyle = '#e6e9ec'; g.fillRect(0, 0, w, w); g.fillStyle = '#c3c8ce'; for (let y = 8; y < w; y += 16) for (let x = 8; x < w; x += 16) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); } });
   pegTex.wrapS = pegTex.wrapT = THREE.RepeatWrapping; pegTex.repeat.set(12, 7);
   const pegMat = new THREE.MeshStandardMaterial({ map: pegTex, roughness: 0.5, metalness: 0.2 });
-  const gondola = (x, z, products, rotY = 0, oneSided = false, header = '') => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; scene.add(g);
-    box(LEN, 0.12, DEPTH, M.grey, 0, 0.06, 0, g);
-    box(LEN, 1.95, 0.05, pegMat, 0, 1.03, oneSided ? -DEPTH / 2 + 0.03 : 0, g);
-    for (const sx of [-LEN / 2, LEN / 2]) box(0.05, 2.0, DEPTH, M.white, sx, 1.0, 0, g);
-    const sides = oneSided ? [1] : [1, -1];
-    for (const s of sides) for (const y of LEVELS) {
-      box(LEN - 0.06, 0.025, DEPTH / 2 - 0.04, M.white, 0, y, s * DEPTH / 4, g);
-      box(LEN - 0.06, 0.05, 0.012, M.white, 0, y - 0.01, s * (DEPTH / 2 - 0.02), g, false);
-    }
-    if (header) { const hd = textPlane(header, LEN, 0.34, '#1f7a46', '#fff', { font: 'bold 74px system-ui' }); hd.position.set(0, 2.2, 0); g.add(hd); const h2 = hd.clone(); h2.rotation.y = Math.PI; g.add(h2); box(LEN, 0.34, 0.03, M.green, 0, 2.2, 0, g, false); }
-    const wpos = new THREE.Vector3(x, 0, z);
-    sides.forEach((s, i) => {
-      const pid = products[i];
-      const normal = new THREE.Vector3(0, 0, s).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-      addDisplay(shelfDisplay({ group: g, side: s, pid, levels: LEVELS, len: LEN - 0.12, depth: DEPTH / 2 - 0.06, world: wpos, normal, kind: 'regal' }));
-    });
-    const hw = Math.abs(Math.cos(rotY)) * LEN / 2 + Math.abs(Math.sin(rotY)) * DEPTH / 2;
-    const hd2 = Math.abs(Math.sin(rotY)) * LEN / 2 + Math.abs(Math.cos(rotY)) * DEPTH / 2;
-    solid(x - hw, x + hw, z - hd2, z + hd2);
-    return g;
-  };
-  const shelfDisplay = ({ group, side, pid, levels, len, depth, world, normal, kind, frontInset = 0.02, maxStack = 3 }) => {
-    const d = { kind, group, side, pid, levels, len, depth, world, normal, frontInset, maxStack, count: 0, inst: null, slots: [] };
-    // Klickbereich und Preisschild
+  const shelfDisplay = ({ group, side, pid, levels, len, depth, kind, frontInset = 0.02, maxStack = 3, edge }) => {
+    const d = { kind, group, side, pid, levels, len, depth, frontInset, maxStack, count: 0, inst: null, slots: [], hits: [] };
     const hit = new THREE.Mesh(new THREE.BoxGeometry(len, levels[levels.length - 1] + 0.35, depth), M.hit);
     hit.position.set(0, (levels[levels.length - 1] + 0.35) / 2, side * (depth / 2 + 0.04)); hit.userData = { kind: 'display', display: d };
-    group.add(hit); W.interactables.push(hit);
+    group.add(hit); W.interactables.push(hit); d.hits.push(hit);
     d.tagTex = canvasTex(320, 120, () => {});
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.09), new THREE.MeshStandardMaterial({ map: d.tagTex, emissive: '#fff', emissiveMap: d.tagTex, emissiveIntensity: 0.15, roughness: 0.6 }));
-    tag.position.set(-len / 2 + 0.25, levels[1] - 0.012, side * (depth + 0.1)); if (side < 0) tag.rotation.y = Math.PI;
+    tag.position.set(-len / 2 + 0.25, levels[1] - 0.012, side * ((edge ?? depth + 0.06) + 0.04)); if (side < 0) tag.rotation.y = Math.PI;
     group.add(tag);
     const tag2 = tag.clone(); tag2.position.y = levels[2] - 0.012; tag2.position.x = len / 2 - 0.25; group.add(tag2);
     d.approach = () => {
@@ -219,32 +195,92 @@ export function buildWorld(scene) {
     };
     return d;
   };
-
-  // Belegung der Gondeln: [x, z, vorne(+z), hinten(-z), Kopfschild]
-  const GONDOLAS = [
-    [-10, -7.6, 'kaffee', 'nudeln', 'Kaffee · Nudeln'], [-5.5, -7.6, 'reis', 'schoko', 'Reis · Süßes'], [-1, -7.6, 'chips', 'schoko', 'Snacks'], [3.5, -7.6, 'fisch', 'kondensmilch', 'Konserven'], [8, -7.6, 'salz', 'wasch', 'Grundbedarf · Drogerie'],
-    [-10, -2.6, 'wasser', 'cola', 'Getränke'], [-5.5, -2.6, 'cola', 'wasser', 'Getränke'], [-1, -2.6, 'rotwein', 'weisswein', 'Wein'], [3.5, -2.6, 'sekt', 'rotwein', 'Wein · Sekt'], [8, -2.6, 'nudeln', 'chips', 'Aktion'],
-  ];
-  for (const [x, z, a, b, h] of GONDOLAS) gondola(x, z, [a, b], 0, false, h);
-  // Kühlregal an der Rückwand (offenes Multideck)
-  {
-    const g = new THREE.Group(); g.position.set(-9, 0, -11.35); scene.add(g);
-    const cool = new THREE.MeshStandardMaterial({ color: '#e9eef2', roughness: 0.35, metalness: 0.3 });
-    box(8.2, 0.3, 1.1, M.dark, 0, 0.15, 0, g);
-    box(8.2, 2.25, 0.08, cool, 0, 1.2, -0.5, g);
-    box(8.2, 0.35, 1.15, cool, 0, 2.3, -0.02, g);
-    box(8.2, 0.05, 0.05, new THREE.MeshStandardMaterial({ color: '#cfe9ff', emissive: '#d5ecff', emissiveIntensity: 2.5 }), 0, 2.1, 0.45, g, false);
-    for (const sx of [-4.1, 0, 4.1]) box(0.06, 2.3, 1.1, cool, sx, 1.15, 0, g);
-    const sign = textPlane('Molkerei · Kühlung', 3, 0.3, '#1565c0', '#fff', { font: 'bold 80px system-ui' }); sign.position.set(0, 2.32, 0.58); g.add(sign);
-    const lv = [0.32, 0.72, 1.12, 1.52];
-    for (const [i, pid] of [['milch'], ['butter']].map((a, i) => [i, a[0]])) {
-      const sub = new THREE.Group(); sub.position.x = i ? 2.05 : -2.05; g.add(sub);
-      for (const y of lv) box(4.0, 0.025, 0.85, cool, 0, y, 0.05, sub);
-      const coolLight = new THREE.RectAreaLight('#e6f3ff', 6, 3.9, 0.5); coolLight.position.set(0, 2.05, 0.15); coolLight.rotation.x = -Math.PI / 2; sub.add(coolLight);
-      addDisplay(shelfDisplay({ group: sub, side: 1, pid, levels: lv, len: 3.9, depth: 0.42, world: new THREE.Vector3(-9 + (i ? 2.05 : -2.05), 0, -11.35), normal: new THREE.Vector3(0, 0, 1), kind: 'kuehl' }));
+  // Abmessungen (Breite x Tiefe) der platzierbaren Möbel
+  W.FIXTURE_SIZE = { gondel: [LEN, DEPTH], wand: [LEN, 0.6], kuehl: [4.2, 1.1], obst: [2.7, 2.5] };
+  W.fixtures = [];
+  // Erzeugt ein Möbelstück; rot in Vierteldrehungen (0..3)
+  W.createFixture = (type, x, z, rot = 0, pids = []) => {
+    const rotY = rot * Math.PI / 2;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; scene.add(g);
+    const f = { type, group: g, x, z, rot, displays: [], rect: null };
+    const disp = (d) => { d.fixture = f; f.displays.push(addDisplay(d)); return d; };
+    if (type === 'gondel' || type === 'wand') {
+      const one = type === 'wand';
+      const dep = one ? 0.6 : DEPTH;
+      box(LEN, 0.12, dep, M.grey, 0, 0.06, 0, g);
+      box(LEN, 1.95, 0.05, pegMat, 0, 1.03, one ? -dep / 2 + 0.03 : 0, g);
+      for (const sx of [-LEN / 2, LEN / 2]) box(0.05, 2.0, dep, M.white, sx, 1.0, 0, g);
+      const sides = one ? [1] : [1, -1];
+      const half = one ? dep - 0.08 : dep / 2;
+      for (const s of sides) for (const y of LEVELS) {
+        box(LEN - 0.06, 0.025, half - 0.04, M.white, 0, y, one ? 0.02 : s * dep / 4, g);
+        box(LEN - 0.06, 0.05, 0.012, M.white, 0, y - 0.01, s * (dep / 2 - 0.02), g, false);
+      }
+      sides.forEach((s, i) => disp(shelfDisplay({ group: g, side: s, pid: pids[i] ?? null, levels: LEVELS, len: LEN - 0.12, depth: one ? dep - 0.12 : dep / 2 - 0.06, kind: 'regal', frontInset: one ? -dep / 2 + 0.1 : 0.02, edge: dep / 2 })));
+    } else if (type === 'kuehl') {
+      const cool = new THREE.MeshStandardMaterial({ color: '#e9eef2', roughness: 0.35, metalness: 0.3 });
+      box(4.2, 0.3, 1.1, M.dark, 0, 0.15, 0, g);
+      box(4.2, 2.25, 0.08, cool, 0, 1.2, -0.5, g);
+      box(4.2, 0.35, 1.15, cool, 0, 2.3, -0.02, g);
+      box(4.2, 0.05, 0.05, new THREE.MeshStandardMaterial({ color: '#cfe9ff', emissive: '#d5ecff', emissiveIntensity: 2.5 }), 0, 2.1, 0.45, g, false);
+      for (const sx of [-2.1, 0, 2.1]) box(0.06, 2.3, 1.1, cool, sx, 1.15, 0, g);
+      const sign = textPlane('Kühlung', 1.6, 0.3, '#1565c0', '#fff', { font: 'bold 80px system-ui' }); sign.position.set(0, 2.32, 0.58); g.add(sign);
+      const lv = [0.32, 0.72, 1.12, 1.52];
+      for (const i of [0, 1]) {
+        const sub = new THREE.Group(); sub.position.x = i ? 1.05 : -1.05; g.add(sub);
+        for (const y of lv) box(2.0, 0.025, 0.85, cool, 0, y, 0.05, sub);
+        disp(shelfDisplay({ group: sub, side: 1, pid: pids[i] ?? null, levels: lv, len: 1.95, depth: 0.42, kind: 'kuehl' }));
+      }
+    } else if (type === 'obst') {
+      const crateSrc = assets.models.plastic_crate_01;
+      box(2.6, 0.07, 1.8, M.wood, 0, 0.72, 0, g);
+      for (const [lx, lz] of [[-1.2, -0.8], [1.2, -0.8], [-1.2, 0.8], [1.2, 0.8]]) box(0.07, 0.72, 0.07, M.wood, lx, 0.36, lz, g);
+      box(0.06, 0.5, 1.7, M.wood, 0, 1.0, 0, g);
+      let k = 0;
+      for (const side of [1, -1]) for (const cx of [-0.65, 0.65]) {
+        const cg = new THREE.Group(); cg.position.set(cx, 0.76, side * 0.45); cg.rotation.y = side > 0 ? 0 : Math.PI; g.add(cg);
+        const tilt = new THREE.Group(); tilt.rotation.x = 0.22; cg.add(tilt);
+        if (crateSrc) { const c = crateSrc.clone(true); c.scale.set(1.85, 0.6, 1.84); c.rotation.y = Math.PI / 2; tilt.add(c); }
+        const d = { kind: 'kiste', group: tilt, pid: pids[k++] ?? null, count: 0, inst: null, crate: { w: 0.66, d: 0.46, h: 0.12 }, side: 1, hits: [] };
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.6), M.hit); hit.position.set(0, 0.15, 0); hit.userData = { kind: 'display', display: d }; tilt.add(hit); W.interactables.push(hit); d.hits.push(hit);
+        d.tagTex = canvasTex(320, 120, () => {});
+        const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.1), new THREE.MeshStandardMaterial({ map: d.tagTex, emissive: '#fff', emissiveMap: d.tagTex, emissiveIntensity: 0.15 }));
+        tag.position.set(0, 0.06, 0.33); tag.rotation.x = -0.6; tilt.add(tag);
+        d.approach = () => { const wp = new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, 0.95).applyQuaternion(cg.getWorldQuaternion(new THREE.Quaternion())).add(cg.getWorldPosition(new THREE.Vector3())); return new THREE.Vector2(wp.x, wp.z); };
+        disp(d);
+      }
     }
-    solid(-13.1, -4.9, -11.95, -10.75);
-  }
+    g.traverse((o) => { if (o.isMesh && o.material !== M.hit) { o.castShadow = false; } });
+    const [w, dd] = W.FIXTURE_SIZE[type];
+    const hw = rot % 2 ? dd / 2 : w / 2, hd = rot % 2 ? w / 2 : dd / 2;
+    f.rect = [x - hw, x + hw, z - hd, z + hd];
+    W.obstacles.push(f.rect);
+    W.fixtures.push(f);
+    g.updateMatrixWorld(true);
+    return f;
+  };
+  W.removeFixture = (f) => {
+    f.group.parent?.remove(f.group);
+    for (const d of f.displays) {
+      W.displays.splice(W.displays.indexOf(d), 1);
+      for (const h of d.hits) { const i = W.interactables.indexOf(h); if (i >= 0) W.interactables.splice(i, 1); }
+      d.inst?.dispose();
+    }
+    W.obstacles.splice(W.obstacles.indexOf(f.rect), 1);
+    W.fixtures.splice(W.fixtures.indexOf(f), 1);
+  };
+  W.rebuildNav = () => {
+    const nav = new NavGrid(-62, 62, -21, 47, 0.35);
+    for (const o of W.obstacles) nav.block(o[0], o[1], o[2], o[3]);
+    nav.block(-62, -2.3, 31.6, 40.4, 0); nav.block(2.3, 62, 31.6, 40.4, 0);
+    W.nav = nav;
+  };
+  // Startausstattung
+  W.createFixture('gondel', -10, -7.6, 0, ['nudeln', 'reis']);
+  W.createFixture('gondel', -5.5, -7.6, 0, ['schoko', 'chips']);
+  W.createFixture('gondel', -10, -2.6, 0, ['wasser', 'cola']);
+  W.createFixture('kuehl', -12.2, -11.2, 0, ['milch', null]);
+  W.createFixture('obst', 3.3, 5.2, 0, ['aepfel', 'bananen', 'aepfel', 'bananen']);
   // Backstation an der rechten Wand
   {
     const g = new THREE.Group(); g.position.set(14.25, 0, -4); g.rotation.y = -Math.PI / 2; scene.add(g);
@@ -256,39 +292,10 @@ export function buildWorld(scene) {
     for (const [i, pid] of [[0, 'croissant'], [1, 'broetchen']]) {
       const sub = new THREE.Group(); sub.position.x = i ? 0.9 : -0.9; g.add(sub);
       for (const y of lv) { box(1.7, 0.02, 0.62, trayMat, 0, y, -0.06, sub); box(1.7, 0.08, 0.01, M.glass, 0, y + 0.05, 0.25, sub, false); }
-      addDisplay(shelfDisplay({ group: sub, side: 1, pid, levels: lv, len: 1.6, depth: 0.3, world: new THREE.Vector3(14.25, 0, -4 + (i ? -0.9 : 0.9)), normal: new THREE.Vector3(-1, 0, 0), kind: 'back', frontInset: -0.25 }));
+      addDisplay(shelfDisplay({ group: sub, side: 1, pid, levels: lv, len: 1.6, depth: 0.3, kind: 'back', frontInset: -0.25 }));
     }
     solid(13.7, 15, -5.85, -2.15);
   }
-  // Obst & Gemüse: zwei Tische mit je vier schrägen Kisten
-  {
-    const crateSrc = assets.models.plastic_crate_01;
-    const produce = ['aepfel', 'bananen', 'zitronen', 'avocado', 'kiwi', 'zwiebeln', 'suesskartoffel', 'aepfel'];
-    let k = 0;
-    for (const [tx, tz] of [[3.3, 5.2], [7.3, 5.2]]) {
-      const t = new THREE.Group(); t.position.set(tx, 0, tz); scene.add(t);
-      box(2.6, 0.07, 1.8, M.wood, 0, 0.72, 0, t);
-      for (const [x, z] of [[-1.2, -0.8], [1.2, -0.8], [-1.2, 0.8], [1.2, 0.8]]) box(0.07, 0.72, 0.07, M.wood, x, 0.36, z, t);
-      box(0.06, 0.5, 1.7, M.wood, 0, 1.0, 0, t);
-      const sgn = textPlane('Obst & Gemüse', 2.4, 0.35, '#2e7d32', '#fff', { font: 'bold 80px system-ui' }); sgn.position.set(0, 2.6, 0); t.add(sgn); const s2 = sgn.clone(); s2.rotation.y = Math.PI; t.add(s2);
-      for (const dx of [-0.9, 0.9]) box(0.01, 1.5, 0.01, M.frame, dx, 3.3, 0, t, false);
-      for (const side of [1, -1]) for (const cx of [-0.65, 0.65]) {
-        const cg = new THREE.Group(); cg.position.set(cx, 0.76, side * 0.45); cg.rotation.y = side > 0 ? 0 : Math.PI; cg.rotation.x = 0; t.add(cg);
-        const tilt = new THREE.Group(); tilt.rotation.x = 0.22; cg.add(tilt);
-        if (crateSrc) { const c = crateSrc.clone(true); c.scale.set(1.85, 0.6, 1.84); c.rotation.y = Math.PI / 2; tilt.add(c); }
-        const pid = produce[k++ % produce.length];
-        const d = { kind: 'kiste', group: tilt, pid, count: 0, inst: null, crate: { w: 0.66, d: 0.46, h: 0.12 }, side: 1 };
-        const hit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.4, 0.6), M.hit); hit.position.set(0, 0.15, 0); hit.userData = { kind: 'display', display: d }; tilt.add(hit); W.interactables.push(hit);
-        d.tagTex = canvasTex(320, 120, () => {});
-        const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.1), new THREE.MeshStandardMaterial({ map: d.tagTex, emissive: '#fff', emissiveMap: d.tagTex, emissiveIntensity: 0.15 }));
-        tag.position.set(0, 0.06, 0.33); tag.rotation.x = -0.6; tilt.add(tag);
-        d.approach = () => { const wp = new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, 0.95).applyQuaternion(cg.getWorldQuaternion(new THREE.Quaternion())).add(cg.getWorldPosition(new THREE.Vector3())); return new THREE.Vector2(wp.x, wp.z); };
-        addDisplay(d);
-      }
-      solid(tx - 1.35, tx + 1.35, tz - 1.25, tz + 1.25);
-    }
-  }
-
   // ---------------------------------------------------------------- Kassen
   for (const [ci, C] of CHECKOUTS.entries()) {
     const len = C.z1 - C.z0, cz = (C.z0 + C.z1) / 2;
@@ -510,11 +517,7 @@ export function buildWorld(scene) {
   }
 
   // ---------------------------------------------------------------- Navigationsraster
-  const nav = new NavGrid(-62, 62, -21, 47, 0.35);
-  for (const o of W.obstacles) nav.block(o[0], o[1], o[2], o[3]);
-  // Straße für Fußgänger sperren (außer Zebrastreifen)
-  nav.block(-62, -2.3, 31.6, 40.4, 0); nav.block(2.3, 62, 31.6, 40.4, 0);
-  W.nav = nav;
+  W.rebuildNav();
   return W;
 }
 
@@ -539,6 +542,7 @@ export function drawTag(d) {
 // Plätze für die Ware einer Auslage berechnen und Instanzen anlegen
 export function layoutDisplay(d) {
   const p = productById(d.pid);
+  if (!p) { d.inst?.dispose(); d.inst = null; d.slots = []; d.capacity = 0; d.count = 0; drawTag(d); return; }
   const t = productTemplate(p);
   const sz = t.size;
   d.slots = [];
@@ -580,6 +584,6 @@ export function layoutDisplay(d) {
   drawTag(d);
 }
 export function refreshDisplay(d) {
-  d.inst.setMatrices(d.slots.slice(0, d.count));
+  if (d.inst) d.inst.setMatrices(d.slots.slice(0, d.count));
 }
 export { PRODUCTS };

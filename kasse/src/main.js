@@ -13,6 +13,7 @@ import { productObject, productTemplate, labelTexture } from './products.js';
 import { Person, basketMesh } from './people.js';
 import { Traffic } from './traffic.js';
 import { mergeStatic } from './optimize.js';
+import { toonify } from './toon.js';
 
 // ---------------------------------------------------------------- Speicherstand (nur Einstellungen)
 const SAVE_KEY = 'markt-sim-v2';
@@ -42,9 +43,9 @@ register.now = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setMinute
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
-renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; // wird in init je nach Qualität gesetzt
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
@@ -74,14 +75,14 @@ addEventListener('resize', () => {
 });
 
 // Sonne und Himmelslicht
-const sun = new THREE.DirectionalLight('#fff1dc', 3.2);
+const sun = new THREE.DirectionalLight('#fff4e0', 2.2);
 sun.position.set(28, 42, 34);
 sun.target.position.set(0, 0, 14);
-sun.castShadow = true;
+sun.castShadow = settings.quality === 'hoch';
 Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 42, bottom: -42, near: 5, far: 120 });
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight('#dbe8ff', '#6b6256', 0.55));
+scene.add(new THREE.HemisphereLight('#ffffff', '#b8b0a2', 1.5));
 
 // ---------------------------------------------------------------- Laden
 let W, traffic;
@@ -92,22 +93,20 @@ loadAll((f) => { $('loadBar').style.width = `${Math.round(f * 100)}%`; })
 
 function init() {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.background = assets.hdri;
-  scene.backgroundIntensity = 0.9;
-  scene.environment = pmrem.fromEquirectangular(assets.hdri).texture;
-  scene.environmentIntensity = 0.55;
+  // Cartoon-Himmel: Farbverlauf statt Foto-HDRI
+  scene.background = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5aa9f0'); gr.addColorStop(0.55, '#a9d8ff'); gr.addColorStop(1, '#eaf6ff'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  scene.fog = new THREE.Fog('#d6ecff', 60, 160);
+  pmrem.dispose();
   const sm = settings.quality === 'hoch' ? 4096 : 2048;
   sun.shadow.mapSize.set(sm, sm);
+  renderer.shadowMap.enabled = sun.castShadow;
   W = buildWorld(scene);
-  if (settings.quality !== 'hoch') {
-    // Flächenlichter sind teuer – auf schwächeren Rechnern günstige Punktlichter verwenden
+  {
+    // Cartoon-Look: keine teuren Flächenlichter, Innenraum über Himmelslicht hell
     const rects = []; scene.traverse((o) => { if (o.isRectAreaLight) rects.push(o); });
-    for (const r of rects) {
-      const pl = new THREE.PointLight(r.color, 14, 16, 1.6);
-      r.getWorldPosition(pl.position); pl.position.y -= 0.4;
-      scene.add(pl); r.parent.remove(r);
-    }
+    for (const r of rects) r.parent.remove(r);
   }
+  toonify(scene);
   scene.updateMatrixWorld(true);
   W.displays.forEach((d) => {
     layoutDisplay(d);
@@ -1360,7 +1359,7 @@ function tick() {
     const h = hintFor(target);
     if (document.pointerLockElement === canvas) { $('hint').style.display = h ? 'block' : 'none'; $('hint').textContent = h; }
   }
-  hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.25; }
+  hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.25; toonify(scene); }
   infoT -= dt; if (infoT <= 0 && mode === 'checkout') { $('custInfo').textContent = custInfo(); infoT = 0.4; }
   governor(rawDt);
   if (perf.level >= 1) renderer.render(scene, camera); else composer.render();

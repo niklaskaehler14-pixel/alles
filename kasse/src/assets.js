@@ -30,7 +30,7 @@ export function loadAll(onProgress) {
   manager.onProgress = (url, done, total) => onProgress(done / total, url);
   const jobs = [];
   for (const id of MODEL_IDS) {
-    jobs.push(gltfLoader.loadAsync(`${BASE}models/${id}/${id}_1k.gltf`).then((g) => {
+    jobs.push(gltfLoader.loadAsync(`${BASE}models/${id}/${id}_lod.glb`).then((g) => {
       g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       assets.models[id] = g.scene;
     }).catch((e) => console.warn('Modell fehlt', id, e)));

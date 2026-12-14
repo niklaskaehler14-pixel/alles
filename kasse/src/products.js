@@ -86,7 +86,7 @@ function motif(g, p, x, y, r) {
 
 // ---------------------------------------------------------------- Formen der verpackten Artikel
 function pillowGeometry(w, h, d) {
-  const g = new THREE.BoxGeometry(w, h, d, 8, 12, 2);
+  const g = new THREE.BoxGeometry(w, h, d, 5, 7, 1);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) / (w / 2), y = p.getY(i) / (h / 2);
@@ -99,12 +99,12 @@ function pillowGeometry(w, h, d) {
 function bottleParts(p) {
   const water = p.id === 'wasser';
   const pts = [[0, 0], [0.04, 0], [0.044, 0.008], [0.044, 0.05], [0.04, 0.06], [0.044, 0.07], [0.044, 0.19], [0.036, 0.23], [0.017, 0.275], [0.015, 0.29], [0.0001, 0.29]].map(([x, y]) => new THREE.Vector2(x, y));
-  const body = new THREE.LatheGeometry(pts, 28);
+  const body = new THREE.LatheGeometry(pts, 12);
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: water ? '#d7eefa' : '#2a0d06', roughness: 0.08, metalness: 0, transparent: true, opacity: water ? 0.45 : 0.92,
     clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: !water,
   });
-  const lab = new THREE.CylinderGeometry(0.0455, 0.0455, 0.08, 28, 1, true).translate(0, 0.12, 0);
+  const lab = new THREE.CylinderGeometry(0.0455, 0.0455, 0.08, 12, 1, true).translate(0, 0.12, 0);
   const labMat = new THREE.MeshStandardMaterial({ map: labelTexture(p, 512, 256), roughness: 0.45 });
   labMat.map.wrapS = THREE.RepeatWrapping;
   const cap = new THREE.CylinderGeometry(0.0165, 0.0165, 0.02, 16).translate(0, 0.297, 0);
@@ -112,7 +112,7 @@ function bottleParts(p) {
   return [{ geometry: body, material: bodyMat }, { geometry: lab, material: labMat }, { geometry: cap, material: capMat }];
 }
 function boxParts(p, w, h, d, r, opts = {}) {
-  const geo = new RoundedBoxGeometry(w, h, d, 3, r).translate(0, h / 2, 0);
+  const geo = new RoundedBoxGeometry(w, h, d, 1, r).translate(0, h / 2, 0);
   const tex = labelTexture(p);
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: opts.rough ?? 0.5, metalness: opts.metal ?? 0 });
   return [{ geometry: geo, material: mat }];
@@ -188,7 +188,6 @@ export class InstancedProduct {
     this.meshes = t.parts.map((pt) => {
       const m = new THREE.InstancedMesh(pt.geometry, pt.material, capacity);
       m.count = 0; m.castShadow = false; m.receiveShadow = true;
-      m.frustumCulled = false;
       parent.add(m);
       return m;
     });
@@ -199,6 +198,7 @@ export class InstancedProduct {
       m.count = list.length;
       list.forEach((mat, i) => m.setMatrixAt(i, mat));
       m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
     }
   }
   dispose() { for (const m of this.meshes) m.parent?.remove(m); }

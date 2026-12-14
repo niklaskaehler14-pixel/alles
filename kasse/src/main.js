@@ -36,7 +36,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 const scene = new THREE.Scene();
@@ -121,6 +121,7 @@ function init() {
   for (let i = 0; i < 3; i++) makeCart(STORE.doorX - 2.4, 9.4 + i * 0.32, Math.PI);
   for (let i = 0; i < 12; i++) spawnPedestrian(true);
   setupPost();
+  if (settings.quality === 'niedrig') { perf.level = 2; applyPerf(); }
   $('load').style.display = 'none';
   $('start').style.display = 'flex';
   updateScreens();
@@ -1150,7 +1151,8 @@ const clock = new THREE.Clock();
 let hudT = 0, infoT = 0;
 function tick() {
   requestAnimationFrame(tick);
-  const dt = Math.min(0.05, clock.getDelta());
+  const rawDt = clock.getDelta();
+  const dt = Math.min(0.05, rawDt);
   if (started) {
     const night = !isOpenHour() && !customers.length;
     game.minutes += dt * (night ? 30 : 1);
@@ -1192,7 +1194,31 @@ function tick() {
   }
   hudT -= dt; if (hudT <= 0) { updateHud(); hudT = 0.25; }
   infoT -= dt; if (infoT <= 0 && mode === 'checkout') { $('custInfo').textContent = custInfo(); infoT = 0.4; }
-  composer.render();
+  governor(rawDt);
+  if (perf.level >= 1) renderer.render(scene, camera); else composer.render();
+}
+
+// ---------------------------------------------------------------- Automatische Leistungsanpassung
+// Läuft das Spiel zu langsam, wird die Grafik schrittweise reduziert (ohne Neuladen).
+const perf = { level: 0, frames: 0, time: 0, cooldown: 1.5 };
+function applyPerf() {
+  const L = perf.level;
+  const scale = [Math.min(devicePixelRatio, settings.quality === 'hoch' ? 1.5 : 1), 0.85, 0.7, 0.55, 0.42][L];
+  renderer.setPixelRatio(scale);
+  renderer.setSize(innerWidth, innerHeight);
+  if (L >= 2 && sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+  if (L >= 3) { scene.traverse((o) => { if (o.isPointLight || o.isRectAreaLight) o.visible = false; }); scene.children.find((o) => o.isHemisphereLight).intensity = 1.6; camera.far = 140; camera.updateProjectionMatrix(); }
+  $('fps').textContent = `Grafikstufe ${['voll', 'ohne Effekte', 'ohne Schatten', 'sparsam', 'minimal'][L]}`;
+}
+function governor(dt) {
+  perf.frames++; perf.time += dt; perf.cooldown -= dt;
+  if (dt > 0.25) perf.spikes = (perf.spikes || 0) + 1;
+  const slow = perf.spikes >= 3 || (perf.time > 2 && perf.frames / perf.time < 25);
+  if (perf.time > 2 || perf.spikes >= 3) {
+    perf.spikes = 0;
+    if (slow && perf.cooldown <= 0 && perf.level < 4) { perf.level++; perf.cooldown = 1.5; applyPerf(); toast('Grafik automatisch reduziert, damit es flüssig läuft.'); }
+    perf.frames = 0; perf.time = 0;
+  }
 }
 
 // Für automatische Tests
